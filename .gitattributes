@@ -13,3 +13,6 @@
 *.skops binary
 *.sqlite binary
 *.db    binary
+
+# Raw data is kept byte for byte as published, so its SHA-256 stays valid (ADR 0001).
+data/raw/*.csv -text
