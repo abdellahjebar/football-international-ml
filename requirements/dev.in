@@ -1,0 +1,9 @@
+# Development and CI tools, constrained by the runtime lock.
+# Compile with: uv pip compile requirements/dev.in --generate-hashes --universal --python-version 3.12 -o requirements-dev.txt
+-c ../requirements.txt
+-r base.in
+ruff==0.17.6
+pytest>=9.2,<10
+pytest-cov>=7,<8
+nbmake>=1.5,<2
+pre-commit>=4.7,<5

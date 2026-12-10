@@ -1,0 +1,16 @@
+# Keep the build context small and free of secrets: only what the image needs.
+.git
+.github
+.venv
+.env
+.coverage
+htmlcov
+.pytest_cache
+.ruff_cache
+**/__pycache__
+**/*.pyc
+**/.ipynb_checkpoints
+docs
+docker-compose*.yml
+Dockerfile
+.dockerignore
