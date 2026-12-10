@@ -1,0 +1,61 @@
+[project]
+name = "football-international-ml"
+version = "0.0.0"
+description = "Analyse des matchs internationaux de football depuis 1872 et prédiction de leur issue."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = "MIT"
+
+# Dependencies live in requirements/*.in and are compiled to requirements*.txt with hashes (ADR 0002).
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/football_ml"]
+
+[tool.hatch.build]
+# Editable installs add src/ to the path (a .pth file): no extra build dependency is needed.
+dev-mode-dirs = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.lint]
+select = [
+  "E", "W",   # pycodestyle
+  "F",        # pyflakes
+  "I",        # isort
+  "B",        # bugbear
+  "UP",       # pyupgrade
+  "S",        # bandit (security)
+  "SIM",      # simplify
+  "C4",       # comprehensions
+  "NPY",      # numpy
+  "PD",       # pandas-vet
+  "RUF",      # ruff-specific
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+# Notebooks import after a short introduction cell.
+"notebooks/**" = ["E402"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["football_ml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+xfail_strict = true
+
+[tool.coverage.run]
+source = ["football_ml"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 90
