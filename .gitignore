@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+env/
+venv/
+
+# Tests and coverage
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Generated data (rebuilt by the pipeline; the raw data in data/raw is versioned)
+/data/processed/
+/data/*.sqlite
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Tooling
+.ruff_cache/
+.mypy_cache/
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
