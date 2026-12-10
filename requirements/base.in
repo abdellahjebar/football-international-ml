@@ -6,6 +6,7 @@ numpy>=2.5,<2.6
 scikit-learn==1.10.0
 matplotlib>=3.11,<3.12
 seaborn>=0.13.2,<0.14
+pandera[pandas]>=0.36,<0.37
 jupyterlab>=4.6,<5
 # Build backend, so that the project installs as a package (pip install -e .) from the locked requirements.
 hatchling>=1.27,<2
