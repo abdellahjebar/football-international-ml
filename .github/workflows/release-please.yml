@@ -1,0 +1,38 @@
+# Versions (SemVer) from the Conventional Commits merged into main: release-please keeps a release
+# pull request up to date (CHANGELOG.md, version in pyproject.toml); merging it tags vX.Y.Z and
+# publishes the GitHub release. Configuration: release-please-config.json, .release-please-manifest.json.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Release Please
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write        # release branch, tag and GitHub release
+      pull-requests: write   # release pull request
+      actions: write         # runs the CI on the release pull request (below)
+    steps:
+      - uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
+        id: release
+      # A pull request opened with GITHUB_TOKEN starts no workflow, so the checks required by the
+      # ruleset would never run on it. A dispatch is allowed: it runs the CI on the release branch.
+      - name: Run the CI on the release pull request
+        # The pull request is read in the script: an expression on an empty output would fail the job.
+        if: steps.release.outputs.pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.release.outputs.pr }}
+        run: |
+          branch=$(jq -r '.headBranchName' <<< "$PR")
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
