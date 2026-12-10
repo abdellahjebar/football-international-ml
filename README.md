@@ -14,6 +14,25 @@ docker compose up lab                       # JupyterLab sur http://localhost:88
 docker compose run --rm lab pytest --cov    # tests
 ```
 
+## Données
+
+Les fichiers de [International Football Results](https://github.com/martj42/international_results) sont versionnés dans [data/raw](data/raw), figés sur le commit `ca84241` du 23 novembre 2026 : 50 093 matchs du 30 novembre 1872 au 17 novembre 2026.
+
+```bash
+docker compose run --rm lab python -m football_ml.data   # vérifie les empreintes, télécharge un fichier manquant
+```
+
+Au chargement, chaque fichier est contrôlé par un schéma [pandera](https://pandera.readthedocs.io/) ([schemas.py](src/football_ml/schemas.py)) : colonnes, types, scores positifs, dates possibles, deux équipes différentes.
+
+## Notebooks
+
+| Notebook | Contenu |
+|---|---|
+| [01_exploration](notebooks/01_exploration.ipynb) | Importation, structure, équipes, compétitions et périodes |
+| [02_preprocessing](notebooks/02_preprocessing.ipynb) | Valeurs manquantes, doublons, types, scores extrêmes, colonnes `result` et `total_goals` |
+
+La CI réexécute chaque notebook de haut en bas sur les données figées.
+
 ## Décisions
 
 Les choix de conception sont expliqués dans les [ADR](docs/adr) :
