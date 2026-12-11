@@ -13,6 +13,23 @@ from football_ml import data
 HOME_WIN, DRAW, AWAY_WIN = "H", "D", "A"
 RESULTS = (HOME_WIN, DRAW, AWAY_WIN)
 
+FRIENDLY, QUALIFICATION, TOURNAMENT = "friendly", "qualification", "tournament"
+COMPETITIONS = (FRIENDLY, QUALIFICATION, TOURNAMENT)
+
+
+def competition_type(tournament: pd.Series) -> pd.Series:
+    """Friendly, qualification or tournament match.
+
+    In the data, every qualifying competition ends with "qualification" and friendlies are "Friendly". Every
+    other competition (World Cup, continental championships, Nations Leagues, regional cups) is a tournament.
+    """
+    kind = np.select(
+        [tournament == "Friendly", tournament.str.endswith("qualification")],
+        [FRIENDLY, QUALIFICATION],
+        default=TOURNAMENT,
+    )
+    return pd.Series(kind, index=tournament.index, dtype="str")
+
 
 def iqr_upper_fence(values: pd.Series, factor: float = 1.5) -> float:
     """Tukey's upper fence: third quartile plus `factor` times the interquartile range."""
@@ -21,7 +38,7 @@ def iqr_upper_fence(values: pd.Series, factor: float = 1.5) -> float:
 
 
 def clean_results(results: pd.DataFrame) -> pd.DataFrame:
-    """Sorted by date and enriched with the outcome, the goals and an extreme score flag.
+    """Sorted by date and enriched with the outcome, the goals, the type of competition and an extreme score flag.
 
     The sort is stable: matches of the same day keep the order of the file.
     """
@@ -38,6 +55,7 @@ def clean_results(results: pd.DataFrame) -> pd.DataFrame:
     clean["total_goals"] = clean["home_score"] + clean["away_score"]
     clean["goal_diff"] = clean["home_score"] - clean["away_score"]
     clean["year"] = clean["date"].dt.year
+    clean["competition"] = competition_type(clean["tournament"])
     clean["extreme_score"] = clean["total_goals"] > iqr_upper_fence(clean["total_goals"])
     return clean
 
