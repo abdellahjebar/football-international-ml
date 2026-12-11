@@ -20,8 +20,8 @@ import numpy as np
 import pandas as pd
 
 from football_ml import cleaning, evaluation, models, pipeline, plots
+from football_ml.features import PROVISIONAL_MATCHES
 
-PROVISIONAL_MATCHES = 30
 OTHER, INTERCONTINENTAL = "Hors confédérations", "Intercontinental"
 # Official competitions of each confederation. Regional cups that mix confederations (Arab Cup, for instance) and
 # the cups of teams outside FIFA are left out.

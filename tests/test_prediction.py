@@ -1,10 +1,11 @@
+import datetime
 import math
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from football_ml import cleaning, database, prediction
+from football_ml import cleaning, database, features, models, prediction
 
 
 @pytest.fixture(scope="module")
@@ -83,3 +84,63 @@ def test_ranking_is_sorted_by_elo(predictor):
 
     assert ranking["elo"].is_monotonic_decreasing
     assert len(ranking) == len(predictor.teams)
+
+
+def test_explanation_covers_every_group_and_keeps_probabilities_summing_to_one(predictor):
+    explanation = predictor.predict("France", "Brazil")["explanation"]
+
+    assert list(explanation) == list(models.FEATURE_GROUPS)
+    # Each effect is a difference of two distributions: it moves probability between outcomes and sums to zero.
+    assert all(math.isclose(sum(shift.values()), 0, abs_tol=1e-9) for shift in explanation.values())
+
+
+def test_elo_explains_a_lopsided_match(predictor):
+    explanation = predictor.predict("San Marino", "England", tournament="FIFA World Cup qualification")["explanation"]
+
+    largest = max(explanation, key=lambda group: abs(explanation[group]["away_win"]))
+    assert largest == "Elo"
+    assert explanation["Elo"]["away_win"] > 0.3
+
+
+def test_explanation_on_neutral_ground_does_not_depend_on_the_order(predictor):
+    first = predictor.predict("France", "Brazil", neutral=True)["explanation"]
+    second = predictor.predict("Brazil", "France", neutral=True)["explanation"]
+
+    for group in models.FEATURE_GROUPS:
+        assert math.isclose(first[group]["home_win"], second[group]["away_win"], abs_tol=1e-12)
+        assert math.isclose(first[group]["draw"], second[group]["draw"], abs_tol=1e-12)
+
+
+def test_the_average_match_is_played_at_home(predictor):
+    # Most training matches are not on neutral ground: the ground has no effect for a match at home.
+    assert predictor.reference["neutral"] is False
+    shift = predictor.predict("France", "Brazil")["explanation"]["Terrain neutre"]
+    assert all(value == 0 for value in shift.values())
+    assert predictor.predict("France", "Brazil", neutral=True)["explanation"]["Terrain neutre"]["draw"] != 0
+
+
+def test_a_provisional_rating_gives_a_warning(predictor):
+    ranking = predictor.ranking()
+    newcomer = ranking.loc[ranking["matches"] < features.PROVISIONAL_MATCHES, "team"].iloc[0]
+
+    assert predictor.predict("France", "Brazil")["warnings"] == []
+    warnings = predictor.predict(newcomer, "France")["warnings"]
+    assert len(warnings) == 1
+    assert newcomer in warnings[0]
+
+
+def test_each_prediction_names_the_model_file(predictor):
+    version = predictor.predict("France", "Brazil")["model_version"]
+
+    assert version == prediction.model_version(prediction.MODELS_DIR / "model.skops")
+    assert len(version) == 12
+    assert int(version, 16) >= 0
+
+
+def test_data_becomes_stale_after_a_missed_international_window(predictor):
+    last = predictor.data_until.date()
+    limit = last + datetime.timedelta(days=prediction.STALE_AFTER_DAYS)
+
+    assert predictor.data_age(last) == 0
+    assert not predictor.is_stale(limit)
+    assert predictor.is_stale(limit + datetime.timedelta(days=1))

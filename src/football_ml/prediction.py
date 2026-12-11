@@ -5,19 +5,31 @@ the form window of the saved model (read from its card): the same code that buil
 
 On neutral ground, the prediction is the average of both orders of the teams (ADR 0007): in the data, the team named
 first wins more often even at equal Elo, but for a match to come the order a user types is arbitrary.
+
+Each prediction comes with an explanation: for each group of variables, how far the probabilities move when that
+group alone takes its average value of the training matches (the most frequent value for the ground and the
+competition level). The expected score of the Elo is computed again from the Elo gap and the ground, so that
+the ground's effect includes the home advantage. On neutral ground, the effects too are averaged over both orders.
+The effects do not add up exactly to the prediction: the model is linear in the log-odds, not in the probabilities.
 """
 
 import difflib
+import hashlib
 import json
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from football_ml import cleaning, evaluation, features, models, pipeline
 
 MODELS_DIR = pipeline.MODELS_DIR
 OUTCOME_LABELS = {cleaning.HOME_WIN: "home_win", cleaning.DRAW: "draw", cleaning.AWAY_WIN: "away_win"}
+# The longest gap between two FIFA international windows runs from November to March, about four months: data older
+# than that has missed a whole window of matches.
+STALE_AFTER_DAYS = 120
 
 
 class UnknownNameError(ValueError):
@@ -35,6 +47,23 @@ def closest(name: str, known: list[str], limit: int = 3) -> list[str]:
     return [lowered[match] for match in difflib.get_close_matches(name.lower(), list(lowered), n=limit, cutoff=0.6)]
 
 
+def reference_values(built: pd.DataFrame) -> dict:
+    """Average match of `built`: mean of each variable, most frequent ground and competition level."""
+    values = built.drop(columns=["neutral", "level"]).mean().to_dict()  # the mean skips missing form
+    values["neutral"] = bool(built["neutral"].mode()[0])
+    values["level"] = built["level"].mode()[0]
+    return values
+
+
+def model_version(path: Path) -> str:
+    """Short fingerprint of the saved model file: it changes whenever the model is retrained."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
+
+
+def _labelled(values) -> dict[str, float]:
+    return {OUTCOME_LABELS[outcome]: float(value) for outcome, value in zip(cleaning.RESULTS, values, strict=True)}
+
+
 @dataclass
 class Predictor:
     """The saved model with the current state of every team."""
@@ -44,6 +73,8 @@ class Predictor:
     builder: features.FeatureBuilder
     tournaments: list[str]
     data_until: pd.Timestamp
+    reference: dict
+    version: str
     teams: list[str] = field(init=False)
 
     def __post_init__(self):
@@ -53,14 +84,27 @@ class Predictor:
     def load(cls, models_dir: Path = MODELS_DIR, results: pd.DataFrame | None = None) -> "Predictor":
         card = json.loads((models_dir / "model.json").read_text(encoding="utf-8"))
         results = cleaning.load_clean_results() if results is None else results
-        _, builder = features.build_features(results, window=card["window"])
+        built, builder = features.build_features(results, window=card["window"])
+        training = (results["year"] >= int(card["training_start"])) & (
+            results["date"] <= pd.Timestamp(card["trained_until"])
+        )
         return cls(
             model=pipeline.load_model(models_dir / "model.skops"),
             card=card,
             builder=builder,
             tournaments=sorted(results["tournament"].unique()),
             data_until=results["date"].max(),
+            reference=reference_values(built[training]),
+            version=model_version(models_dir / "model.skops"),
         )
+
+    def data_age(self, today: date) -> int:
+        """Days between the last match of the data and `today`."""
+        return (today - self.data_until.date()).days
+
+    def is_stale(self, today: date) -> bool:
+        """True when the data has missed at least one international window (STALE_AFTER_DAYS)."""
+        return self.data_age(today) > STALE_AFTER_DAYS
 
     def check_team(self, team: str) -> str:
         # Membership test first: the builder's dictionary would otherwise create a new team on access.
@@ -81,9 +125,19 @@ class Predictor:
         """Every team with its current state, highest Elo first."""
         return self.builder.snapshot().rename_axis("team").reset_index()
 
-    def _proba(self, row: dict):
-        frame = pd.DataFrame([row])[models.FEATURES].assign(neutral=int(row["neutral"]))
-        return evaluation.ordered_proba(self.model, frame)[0]
+    def _proba(self, rows: list[dict]) -> np.ndarray:
+        """Probabilities (H, D, A) of one match given in one order, or in both orders on neutral ground."""
+        frame = pd.DataFrame(rows)[models.FEATURES]
+        frame["neutral"] = frame["neutral"].astype(int)
+        proba = evaluation.ordered_proba(self.model, frame)
+        # On neutral ground the order of the teams is arbitrary: average both orders (ADR 0007).
+        return proba[0] if len(proba) == 1 else (proba[0] + proba[1][::-1]) / 2
+
+    def _average(self, row: dict, columns: list[str]) -> dict:
+        """`row` with `columns` set to the average match. The expected score follows the Elo gap and the ground."""
+        row = {**row, **{name: self.reference[name] for name in columns}}
+        advantage = 0 if row["neutral"] else features.HOME_ADVANTAGE
+        return {**row, "elo_expected": features.expected_score(row["elo_diff"] + advantage)}
 
     def predict(self, home_team: str, away_team: str, neutral: bool = False, tournament: str = "Friendly") -> dict:
         """Probabilities of a home win, a draw and an away win for a match played after the last one of the data.
@@ -95,17 +149,27 @@ class Predictor:
         self.check_team(home_team)
         self.check_team(away_team)
         self.check_tournament(tournament)
-        row = self.builder.variables(home_team, away_team, neutral, tournament)
-        proba = self._proba(row)
-        if neutral:
-            # On neutral ground the order of the teams is arbitrary: average both orders (ADR 0007).
-            swapped = self._proba(self.builder.variables(away_team, home_team, neutral, tournament))
-            proba = (proba + swapped[::-1]) / 2
-        probabilities = {OUTCOME_LABELS[outcome]: float(p) for outcome, p in zip(cleaning.RESULTS, proba, strict=True)}
+        orders = [(home_team, away_team), (away_team, home_team)] if neutral else [(home_team, away_team)]
+        rows = [self.builder.variables(first, second, neutral, tournament) for first, second in orders]
+        proba = self._proba(rows)
+        explanation = {
+            group: _labelled(proba - self._proba([self._average(row, columns) for row in rows]))
+            for group, columns in models.FEATURE_GROUPS.items()
+        }
+        probabilities = _labelled(proba)
+        row = rows[0]
+        warnings = [
+            f"Elo provisoire pour {team} : {matches} matchs joués, moins de {features.PROVISIONAL_MATCHES}."
+            for team, matches in ((home_team, row["home_matches"]), (away_team, row["away_matches"]))
+            if matches < features.PROVISIONAL_MATCHES
+        ]
         return {
             "probabilities": probabilities,
             "most_likely": max(probabilities, key=probabilities.get),
             "home_elo": row["home_elo"],
             "away_elo": row["away_elo"],
             "level": row["level"],
+            "explanation": explanation,
+            "warnings": warnings,
+            "model_version": self.version,
         }
