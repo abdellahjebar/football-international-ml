@@ -3,7 +3,7 @@
   "info": {
     "title": "Football international : prédiction",
     "description": "Probabilités de victoire à domicile, de nul et de victoire à l'extérieur d'un match international à venir, avec le modèle du projet (régression logistique sur l'Elo et la forme récente).",
-    "version": "0.0.0"
+    "version": "1.0.0"
   },
   "paths": {
     "/health": {

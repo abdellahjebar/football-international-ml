@@ -1,6 +1,6 @@
 [project]
 name = "football-international-ml"
-version = "0.0.0"
+version = "1.0.0"
 description = "Analyse des matchs internationaux de football depuis 1872 et prédiction de leur issue."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
