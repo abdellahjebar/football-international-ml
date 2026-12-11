@@ -9,6 +9,7 @@ the old one only once complete.
 """
 
 import argparse
+import os
 import re
 import sqlite3
 import sys
@@ -20,7 +21,8 @@ import pandas as pd
 from football_ml import analysis, cleaning, features
 
 ROOT = Path(__file__).resolve().parents[2]
-DATABASE = ROOT / "data" / "football.sqlite"
+# data/football.sqlite by default; FOOTBALL_ML_DATABASE points elsewhere (the Docker services share a volume).
+DATABASE = Path(os.environ.get("FOOTBALL_ML_DATABASE", ROOT / "data" / "football.sqlite"))
 PREDICTIONS = ROOT / "reports" / "predictions_test.csv"
 QUERIES = ROOT / "sql" / "requetes.sql"
 TABLES = ("matches", "teams", "predictions")

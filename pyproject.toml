@@ -52,7 +52,8 @@ addopts = "-ra --strict-markers --strict-config"
 xfail_strict = true
 
 [tool.coverage.run]
-source = ["football_ml"]
+# By folder, not by package: Streamlit runs dashboard.py as a script, outside the football_ml package.
+source = ["src/football_ml"]
 branch = true
 
 [tool.coverage.report]
