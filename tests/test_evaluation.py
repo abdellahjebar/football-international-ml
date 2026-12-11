@@ -67,3 +67,23 @@ def test_bootstrap_difference_detects_a_better_model():
     result = evaluation.bootstrap_difference(y, good, flat)
 
     assert result["low"] <= result["difference"] <= result["high"] < 0
+
+
+def test_grouped_permutation_importance_finds_the_informative_group():
+    import pandas as pd
+
+    rng = np.random.default_rng(0)
+    signal = rng.normal(size=600)
+    y = np.where(signal > 0.4, "H", np.where(signal < -0.4, "A", "D"))
+    features = pd.DataFrame(
+        {"signal": signal, "copy": signal + rng.normal(scale=0.1, size=600), "noise": rng.normal(size=600)}
+    )
+    model = LogisticRegression().fit(features, y)
+
+    importance = evaluation.grouped_permutation_importance(
+        model, features, y, {"Signal": ["signal", "copy"], "Bruit": ["noise"]}, repeats=3
+    )
+
+    assert importance.index.tolist() == ["Signal", "Bruit"]
+    assert importance.loc["Signal", "importance"] > 0.3
+    assert abs(importance.loc["Bruit", "importance"]) < 0.02

@@ -91,3 +91,25 @@ def bootstrap_difference(
     tail = (1 - confidence) / 2
     low, high = np.quantile(means, [tail, 1 - tail])
     return {"difference": float(differences.mean()), "low": float(low), "high": float(high)}
+
+
+def grouped_permutation_importance(
+    model, features: pd.DataFrame, y_true, groups: dict[str, list[str]], repeats: int = 10, seed: int = 0
+) -> pd.DataFrame:
+    """Increase of the log loss when the columns of a group are shuffled together, breaking their link with y.
+
+    Correlated variables are shuffled as one group: shuffled one by one, each would look unimportant because the
+    others still carry the same information.
+    """
+    rng = np.random.default_rng(seed)
+    reference = match_log_loss(y_true, ordered_proba(model, features)).mean()
+    rows = {}
+    for name, columns in groups.items():
+        increases = []
+        for _ in range(repeats):
+            shuffled = features.copy()
+            order = rng.permutation(len(features))
+            shuffled[columns] = features[columns].to_numpy()[order]
+            increases.append(match_log_loss(y_true, ordered_proba(model, shuffled)).mean() - reference)
+        rows[name] = {"importance": float(np.mean(increases)), "std": float(np.std(increases))}
+    return pd.DataFrame(rows).T.sort_values("importance", ascending=False)
