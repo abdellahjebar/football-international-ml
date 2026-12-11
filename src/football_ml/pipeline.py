@@ -2,7 +2,8 @@
 
 1. Settings: training start and form window, chosen per model on the 2023-2024 validation (ADR 0003).
 2. Hyperparameters: randomised search with time-ordered cross-validation on the training set, scored by log loss.
-3. Model choice on the validation set, then calibration by a rule set in advance:
+3. Model choice on the validation set and quality gate: the model must beat the Elo alone there, with confidence,
+   or nothing is saved. Then calibration by a rule set in advance:
    temperature scaling is fitted on one validation year and measured on the other, both ways. It is kept only if
    the paired bootstrap interval of the log loss difference stays below zero.
    - kept: the final model is trained up to 2022 and calibrated on 2023-2024;
@@ -152,6 +153,41 @@ def calibration_check(model, validation: pd.DataFrame) -> dict:
     return {**difference, "kept": difference["high"] < 0}
 
 
+class QualityGateError(Exception):
+    """The chosen model is not good enough to be saved."""
+
+
+def check_probabilities(proba: np.ndarray) -> None:
+    """Raises QualityGateError unless every row is a probability distribution over the three outcomes."""
+    valid = (
+        proba.ndim == 2
+        and proba.shape[1] == len(cleaning.RESULTS)
+        and np.isfinite(proba).all()
+        and ((proba >= 0) & (proba <= 1)).all()
+        and np.allclose(proba.sum(axis=1), 1)
+    )
+    if not valid:
+        raise QualityGateError("Probabilités invalides : manquantes, hors de [0, 1] ou de somme différente de 1.")
+
+
+def quality_gate(estimator, dataset: pd.DataFrame, start: str, validation: pd.DataFrame) -> dict:
+    """The chosen model must beat the Elo alone on the validation set, with confidence, before it is saved
+    (ML Test Score, test Infra 4). Both are trained on the same rows; raises QualityGateError otherwise."""
+    train, weights = training_rows(dataset, start)
+    reference = _fit(models.baselines()["Elo seul"], train, weights)
+    proba = evaluation.ordered_proba(estimator, validation)
+    check_probabilities(proba)
+    versus = evaluation.bootstrap_difference(
+        validation[models.TARGET], proba, evaluation.ordered_proba(reference, validation)
+    )
+    if versus["high"] >= 0:
+        raise QualityGateError(
+            f"Le modèle ne bat pas l'Elo seul de façon sûre sur la validation : écart {versus['difference']:+.4f}, "
+            f"intervalle [{versus['low']:+.4f} ; {versus['high']:+.4f}]."
+        )
+    return {**versus, "passed": True}
+
+
 def run(config: Config | None = None, models_dir: Path = MODELS_DIR, reports_dir: Path = REPORTS_DIR) -> dict:
     """Runs every step and writes the model, its card, the reports and the figures of the model. Returns the card."""
     config = config or Config()
@@ -203,6 +239,7 @@ def run(config: Config | None = None, models_dir: Path = MODELS_DIR, reports_dir
     estimator, window, start = tuned[chosen]
     dataset = datasets[window]
     _, validation, test = models.split(dataset)
+    gate = quality_gate(estimator, dataset, start, validation)
     calibration = calibration_check(estimator, validation)
     if calibration["kept"]:
         final = CalibratedClassifierCV(FrozenEstimator(estimator), method="temperature")
@@ -224,6 +261,7 @@ def run(config: Config | None = None, models_dir: Path = MODELS_DIR, reports_dir
     for name in ("Fréquences", "Elo seul"):
         references[name] = _fit(models.baselines()[name], reference_train, None)
     test_proba = {chosen: evaluation.ordered_proba(final, test)}
+    check_probabilities(test_proba[chosen])
     test_proba |= {name: evaluation.ordered_proba(model, test) for name, model in references.items()}
     test_scores = {name: evaluation.scores(test[models.TARGET], proba) for name, proba in test_proba.items()}
     test_versus_elo = evaluation.bootstrap_difference(test[models.TARGET], test_proba[chosen], test_proba["Elo seul"])
@@ -241,6 +279,7 @@ def run(config: Config | None = None, models_dir: Path = MODELS_DIR, reports_dir
         "training_start": start,
         "trained_until": str(trained_until.date()),
         "params": json.loads(search_table.set_index("model").loc[chosen, "params"]),
+        "quality_gate": gate,
         "calibrated": bool(calibration["kept"]),
         "calibration_check": calibration,
         "features": models.FEATURES,
