@@ -14,6 +14,8 @@ skops>=0.16,<0.17
 # Prediction API (bonus, ADR 0006).
 fastapi>=0.167,<0.168
 uvicorn>=0.56,<0.57
+# Dashboard (bonus, ADR 0006).
+streamlit>=1.68,<1.69
 jupyterlab>=4.6,<5
 # Build backend, so that the project installs as a package (pip install -e .) from the locked requirements.
 hatchling>=1.27,<2
