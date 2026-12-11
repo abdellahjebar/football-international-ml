@@ -1,3 +1,4 @@
+import datetime
 import math
 
 import pytest
@@ -7,9 +8,14 @@ from football_ml import api, prediction
 
 
 @pytest.fixture(scope="module")
-def client():
+def predictor():
+    return prediction.Predictor.load()
+
+
+@pytest.fixture(scope="module")
+def client(predictor):
     # The context manager runs the lifespan: the model is loaded once for all the tests of the module.
-    with TestClient(api.create_app(prediction.Predictor.load)) as client:
+    with TestClient(api.create_app(lambda: predictor)) as client:
         yield client
 
 
@@ -21,6 +27,31 @@ def test_health_describes_the_model(client):
     assert body["status"] == "ok"
     assert body["model"] == "Régression logistique"
     assert body["teams"] > 300
+    assert len(body["model_version"]) == 12
+    assert body["data_age_days"] >= 0
+
+
+@pytest.mark.parametrize(
+    ("days", "stale"), [(prediction.STALE_AFTER_DAYS, False), (prediction.STALE_AFTER_DAYS + 1, True)]
+)
+def test_health_flags_stale_data(predictor, days, stale):
+    today = predictor.data_until.date() + datetime.timedelta(days=days)
+    with TestClient(api.create_app(lambda: predictor, today=lambda: today)) as client:
+        body = client.get("/health").json()
+
+    assert body["status"] == "ok"
+    assert body["data_age_days"] == days
+    assert body["data_stale"] is stale
+
+
+def test_model_card(client):
+    response = client.get("/model")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["version"] == client.get("/health").json()["model_version"]
+    assert body["card"]["model"] == "Régression logistique"
+    assert body["card"]["quality_gate"]["passed"] is True
 
 
 def test_root_redirects_to_the_documentation(client):
@@ -39,6 +70,17 @@ def test_prediction(client):
     assert body["most_likely"] in body["probabilities"]
     assert body["tournament"] == "Friendly"
     assert body["data_until"] == "2026-11-17"
+    assert body["model_version"] == client.get("/health").json()["model_version"]
+    assert set(body["explanation"]) == {
+        "Elo",
+        "Forme récente",
+        "Buts récents",
+        "Expérience",
+        "Terrain neutre",
+        "Niveau de la compétition",
+    }
+    assert set(body["explanation"]["Elo"]) == {"home_win", "draw", "away_win"}
+    assert body["warnings"] == []
 
 
 @pytest.mark.parametrize(
@@ -96,4 +138,4 @@ def test_unknown_team_gives_a_404_with_suggestions(client):
 def test_openapi_documents_the_endpoints(client):
     paths = client.get("/openapi.json").json()["paths"]
 
-    assert {"/health", "/teams", "/teams/{team}", "/predictions"} <= set(paths)
+    assert {"/health", "/model", "/teams", "/teams/{team}", "/predictions"} <= set(paths)
