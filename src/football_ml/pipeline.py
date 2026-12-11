@@ -8,6 +8,7 @@
    - kept: the final model is trained up to 2022 and calibrated on 2023-2024;
    - not kept: the final model is retrained up to 2024, with the same settings.
 4. One measurement on the test set (from 2025), saved model (skops) and model card (ADR 0006).
+5. Report on the test set by slice, and figures of the model (`football_ml.report`).
 
 The notebook 04 reads what this script writes in `models/` and `reports/`.
 """
@@ -84,6 +85,11 @@ def _fit(model, train: pd.DataFrame, weights):
     return model.fit(train[models.FEATURES], train[models.TARGET], **extra)
 
 
+def rows_until(dataset: pd.DataFrame, start: str, until: pd.Timestamp) -> pd.DataFrame:
+    """Matches from the start year of a setting up to `until`: the training rows of the final model and references."""
+    return dataset[(dataset["year"] >= int(start.split()[0])) & (dataset["date"] <= until)]
+
+
 def validation_log_loss(model, validation: pd.DataFrame) -> float:
     return float(
         evaluation.match_log_loss(validation[models.TARGET], evaluation.ordered_proba(model, validation)).mean()
@@ -147,7 +153,7 @@ def calibration_check(model, validation: pd.DataFrame) -> dict:
 
 
 def run(config: Config | None = None, models_dir: Path = MODELS_DIR, reports_dir: Path = REPORTS_DIR) -> dict:
-    """Runs every step and writes the model, its card and the reports. Returns the card."""
+    """Runs every step and writes the model, its card, the reports and the figures of the model. Returns the card."""
     config = config or Config()
     models_dir.mkdir(parents=True, exist_ok=True)
     reports_dir.mkdir(parents=True, exist_ok=True)
@@ -203,7 +209,7 @@ def run(config: Config | None = None, models_dir: Path = MODELS_DIR, reports_dir
         final.fit(validation[models.FEATURES], validation[models.TARGET])
         trained_until = models.TRAIN_END
     else:
-        final_train = dataset[(dataset["year"] >= int(start.split()[0])) & (dataset["date"] <= models.VALIDATION_END)]
+        final_train = rows_until(dataset, start, models.VALIDATION_END)
         weights = (
             time_weights(final_train["year"], end_year=models.VALIDATION_END.year)
             if start.endswith("pondéré")
@@ -214,7 +220,7 @@ def run(config: Config | None = None, models_dir: Path = MODELS_DIR, reports_dir
 
     # 4. One measurement on the test set, with the references trained on the same period.
     references = {}
-    reference_train = dataset[(dataset["year"] >= int(start.split()[0])) & (dataset["date"] <= trained_until)]
+    reference_train = rows_until(dataset, start, trained_until)
     for name in ("Fréquences", "Elo seul"):
         references[name] = _fit(models.baselines()[name], reference_train, None)
     test_proba = {chosen: evaluation.ordered_proba(final, test)}
@@ -247,6 +253,11 @@ def run(config: Config | None = None, models_dir: Path = MODELS_DIR, reports_dir
         "versions": {"scikit-learn": sklearn.__version__, "pandas": pd.__version__, "numpy": np.__version__},
     }
     (models_dir / "model.json").write_text(json.dumps(card, indent=2, ensure_ascii=False, default=float) + "\n")
+
+    # 5. Report: quality by slice of the test set and figures of the model (imported here: report uses this module).
+    from football_ml import report
+
+    report.run(models_dir, reports_dir, reports_dir / "figures", results)
     return card
 
 

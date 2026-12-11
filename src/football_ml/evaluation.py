@@ -85,12 +85,18 @@ def bootstrap_difference(
     A negative difference whose interval stays below zero means A is better than B with confidence.
     """
     differences = match_log_loss(y_true, proba_a) - match_log_loss(y_true, proba_b)
+    mean, low, high = bootstrap_mean(differences, samples, confidence, seed)
+    return {"difference": mean, "low": low, "high": high}
+
+
+def bootstrap_mean(values, samples: int = 2000, confidence: float = 0.95, seed: int = 0) -> tuple[float, float, float]:
+    """Mean of `values` and its percentile bootstrap interval."""
+    values = np.asarray(values, dtype=float)
     rng = np.random.default_rng(seed)
-    draws = rng.integers(0, len(differences), size=(samples, len(differences)))
-    means = differences[draws].mean(axis=1)
+    means = values[rng.integers(0, len(values), size=(samples, len(values)))].mean(axis=1)
     tail = (1 - confidence) / 2
     low, high = np.quantile(means, [tail, 1 - tail])
-    return {"difference": float(differences.mean()), "low": float(low), "high": float(high)}
+    return float(values.mean()), float(low), float(high)
 
 
 def grouped_permutation_importance(

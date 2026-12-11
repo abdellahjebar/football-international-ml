@@ -7,7 +7,7 @@ import pytest
 import skops.io
 from scipy.stats import loguniform
 
-from football_ml import cleaning, models, pipeline
+from football_ml import cleaning, models, pipeline, report
 
 
 def test_time_weights_halve_every_half_life():
@@ -68,8 +68,10 @@ def test_run_writes_a_loadable_model_and_its_card(tmp_path):
     assert saved["trained_until"] == ("2022-12-31" if saved["calibrated"] else "2024-12-31")
     assert saved["test_period"][0].startswith("2025-01")
     assert {"Elo seul", "Fréquences", card["model"]} == set(saved["test"])
-    for name in ("reglages.csv", "optimisation.csv", "predictions_test.csv"):
+    for name in ("reglages.csv", "optimisation.csv", "predictions_test.csv", "sous_groupes.csv"):
         assert (tmp_path / "reports" / name).is_file()
+    for name in report.FIGURES.values():
+        assert (tmp_path / "reports" / "figures" / name).is_file()
 
     model = pipeline.load_model(tmp_path / "models" / "model.skops")
     predictions = pd.read_csv(tmp_path / "reports" / "predictions_test.csv")
