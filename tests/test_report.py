@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from football_ml import cleaning, evaluation, pipeline, report
+from football_ml import cleaning, evaluation, model_card, pipeline, report
 
 
 @pytest.fixture(scope="module")
@@ -102,7 +102,7 @@ def test_run_writes_the_slices_and_the_figures(results, tmp_path):
     reports_dir.mkdir()
     shutil.copy(pipeline.REPORTS_DIR / "predictions_test.csv", reports_dir)
 
-    table = report.run(pipeline.MODELS_DIR, reports_dir, tmp_path / "figures", results)
+    table = report.run(pipeline.MODELS_DIR, reports_dir, tmp_path / "figures", results, tmp_path / "card.md")
 
     assert set(table["slice"]) == {"Ensemble", *report.SLICES}
     overall = table.iloc[0]
@@ -112,6 +112,10 @@ def test_run_writes_the_slices_and_the_figures(results, tmp_path):
     assert (reports_dir / "sous_groupes.csv").is_file()
     for name in report.FIGURES.values():
         assert (tmp_path / "figures" / name).is_file()
+    # The versioned model card is the one the saved model gives: regenerate it with the pipeline after any change.
+    assert (tmp_path / "card.md").read_text(encoding="utf-8") == (pipeline.MODELS_DIR / model_card.FILE_NAME).read_text(
+        encoding="utf-8"
+    )
 
 
 def test_run_refuses_predictions_the_model_does_not_give(results, tmp_path):
