@@ -1,0 +1,97 @@
+{
+  "model": "Régression logistique",
+  "window": 20,
+  "training_start": "2010",
+  "trained_until": "2024-12-31",
+  "params": {
+    "alpha": 24.658329458549105
+  },
+  "calibrated": false,
+  "calibration_check": {
+    "difference": -0.0007802629883194257,
+    "low": -0.0025213168129189422,
+    "high": 0.000961294997689226,
+    "kept": false
+  },
+  "features": [
+    "home_elo",
+    "home_matches",
+    "home_win_rate",
+    "home_draw_rate",
+    "home_loss_rate",
+    "home_goals_for",
+    "home_goals_against",
+    "away_elo",
+    "away_matches",
+    "away_win_rate",
+    "away_draw_rate",
+    "away_loss_rate",
+    "away_goals_for",
+    "away_goals_against",
+    "elo_diff",
+    "elo_expected",
+    "neutral",
+    "level"
+  ],
+  "classes": [
+    "H",
+    "D",
+    "A"
+  ],
+  "validation": {
+    "log_loss_after": 0.8727650542224589,
+    "rps_after": 0.1711095139853564,
+    "brier_after": 0.5132920344093588,
+    "accuracy_after": 0.6023519163763066,
+    "precision_macro_after": 0.5876573803393156,
+    "recall_macro_after": 0.5081019434854296,
+    "f1_macro_after": 0.448459123913805
+  },
+  "test": {
+    "Régression logistique": {
+      "log_loss": 0.8364649391037015,
+      "rps": 0.16327790632249248,
+      "brier": 0.4894295302053304,
+      "accuracy": 0.6264512872286724,
+      "precision_macro": 0.5480298224644159,
+      "recall_macro": 0.5180127720548623,
+      "f1_macro": 0.4662147689896285
+    },
+    "Fréquences": {
+      "log_loss": 1.0440057459686958,
+      "rps": 0.2294035756033033,
+      "brier": 0.6292506089098456,
+      "accuracy": 0.4851085310449268,
+      "precision_macro": 0.16170284368164226,
+      "recall_macro": 0.3333333333333333,
+      "f1_macro": 0.21776569227283027
+    },
+    "Elo seul": {
+      "log_loss": 0.844159769793814,
+      "rps": 0.16484657126110788,
+      "brier": 0.494324485287227,
+      "accuracy": 0.6193841494194852,
+      "precision_macro": 0.4088717850071783,
+      "recall_macro": 0.5081877430308341,
+      "f1_macro": 0.4511524511524511
+    }
+  },
+  "test_versus_elo": {
+    "difference": -0.007694830690112579,
+    "low": -0.013341428388202438,
+    "high": -0.002274617150242693
+  },
+  "test_period": [
+    "2025-01-02",
+    "2026-11-17"
+  ],
+  "data": {
+    "source": "https://raw.githubusercontent.com/martj42/international_results/ca84241",
+    "commit": "ca84241"
+  },
+  "versions": {
+    "scikit-learn": "1.10.0",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5"
+  }
+}
