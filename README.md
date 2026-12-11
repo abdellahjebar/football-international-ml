@@ -51,6 +51,22 @@ Le modèle et sa fiche (réglages, métriques, version des données et des bibli
 docker compose run --rm lab python -m football_ml.pipeline
 ```
 
+## Base SQL
+
+Les données nettoyées sont aussi stockées dans une base SQLite, `data/football.sqlite`, avec trois tables :
+
+- `matches` : les matchs nettoyés, avec l'Elo de chaque équipe avant le match ;
+- `teams` : le bilan de chaque équipe et son Elo actuel ;
+- `predictions` : les probabilités du modèle pour chaque match du test.
+
+Le schéma est déclaré explicitement : clés primaires, clé étrangère, contraintes et index. La base se reconstruit avec :
+
+```bash
+docker compose run --rm lab python -m football_ml.database
+```
+
+[sql/requetes.sql](sql/requetes.sql) contient huit requêtes commentées : équipes qui gagnent le plus, avantage du terrain par décennie, buts par type de compétition, plus larges victoires, classement Elo actuel, meilleure équipe de chaque décennie, précision du modèle par type de compétition, plus grandes surprises du test. Les tests les exécutent toutes et comparent leurs résultats à ceux de pandas.
+
 ## Graphiques
 
 Les graphiques de l'analyse sont dans [reports/figures](reports/figures). Ils sont produits par le code ([plots.py](src/football_ml/plots.py)) et se régénèrent en une commande :
