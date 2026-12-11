@@ -1,6 +1,7 @@
 """Prediction API (bonus of the brief, ADR 0006).
 
     uvicorn football_ml.api:app            # then http://localhost:8000/docs
+    python -m football_ml.api web/openapi.json   # writes the contract the interface generates its types from
 
 The model and the state of the teams are loaded once, when the application starts (`lifespan`), not on each
 request. A name that is not in the data is refused with the closest known names: a team in the path gives a 404,
@@ -11,9 +12,12 @@ returns the card of that model. `GET /health` says how old the data is: the serv
 but flags it, since the Elo of the teams no longer includes their latest matches.
 """
 
+import argparse
+import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import date
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
@@ -155,6 +159,10 @@ def create_app(load: Callable[[], Predictor] = Predictor.load, today: Callable[[
     def teams(predictor: PredictorDependency) -> list[TeamState]:
         return [TeamState(**_missing_to_none(row)) for row in predictor.ranking().to_dict("records")]
 
+    @app.get("/tournaments", summary="Toutes les compétitions, telles qu'elles sont nommées dans les données")
+    def tournaments(predictor: PredictorDependency) -> list[str]:
+        return predictor.tournaments
+
     @app.get(
         "/teams/{team}",
         summary="État actuel d'une équipe",
@@ -201,3 +209,16 @@ def create_app(load: Callable[[], Predictor] = Predictor.load, today: Callable[[
 
 
 app = create_app()
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Écrit le contrat OpenAPI de l'API.")
+    parser.add_argument("output", type=Path, help="fichier JSON à écrire")
+    arguments = parser.parse_args(argv)
+    # The schema does not need the model: the application is not started.
+    arguments.output.write_text(json.dumps(app.openapi(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
