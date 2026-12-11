@@ -84,3 +84,32 @@ jobs:
       # Every notebook runs from top to bottom without error, on the pinned data.
       - name: Run the notebooks
         run: pytest --nbmake notebooks/
+
+  launch:
+    # Name required by the main branch ruleset: change both together.
+    name: Lancement
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The single command of the README (ADR 0006), as a reader runs it: the saved model loads in the serving image
+      # and answers real requests (ML Test Score, test Infra 6).
+      - name: Start the project
+        run: docker compose up --build --detach --wait --wait-timeout 300
+      - name: The API answers
+        run: |
+          curl --fail --silent --show-error localhost:8000/health | jq --exit-status '.status == "ok"'
+          curl --fail --silent --show-error localhost:8000/model | jq --exit-status '.card.quality_gate.passed'
+          curl --fail --silent --show-error localhost:8000/predictions -H "Content-Type: application/json" \
+            -d '{"home_team": "Spain", "away_team": "France", "neutral": true, "tournament": "FIFA World Cup"}' \
+            | jq --exit-status '(.probabilities | add) as $total | $total > 0.999 and $total < 1.001'
+      - name: The dashboard answers
+        run: curl --fail --silent --show-error localhost:8501/_stcore/health
+      - name: Logs of the services
+        if: failure()
+        run: docker compose logs
+      - name: Stop the project
+        if: always()
+        run: docker compose down --volumes
