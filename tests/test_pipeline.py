@@ -72,6 +72,7 @@ def test_run_writes_a_loadable_model_and_its_card(tmp_path):
         assert (tmp_path / "reports" / name).is_file()
     for name in report.FIGURES.values():
         assert (tmp_path / "reports" / "figures" / name).is_file()
+    assert "## Limites et recommandations" in (tmp_path / "models" / "MODEL_CARD.md").read_text(encoding="utf-8")
 
     model = pipeline.load_model(tmp_path / "models" / "model.skops")
     predictions = pd.read_csv(tmp_path / "reports" / "predictions_test.csv")

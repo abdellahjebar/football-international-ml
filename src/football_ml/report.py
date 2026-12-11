@@ -1,6 +1,7 @@
 """Report on the saved model: quality by slice of the test set and figures of the model.
 
-    python -m football_ml.report          # reads models/ and reports/predictions_test.csv, writes reports/
+    python -m football_ml.report          # reads models/ and reports/predictions_test.csv, writes reports/ and
+                                          # models/MODEL_CARD.md
 
 The pipeline calls it after the test measurement; this command rebuilds the report without the hyperparameter
 search. The test set describes the model here: nothing in this report is used to change it (ADR 0003).
@@ -145,8 +146,12 @@ def run(
     reports_dir: Path = pipeline.REPORTS_DIR,
     figures_dir: Path = plots.FIGURES_DIR,
     results: pd.DataFrame | None = None,
+    card_path: Path | None = None,
 ) -> pd.DataFrame:
-    """Writes reports/sous_groupes.csv and the figures of the model, and returns the table of slices."""
+    """Writes reports/sous_groupes.csv, the figures of the model and its model card (`models/MODEL_CARD.md` unless
+    `card_path` says otherwise), and returns the table of slices."""
+    from football_ml import model_card, prediction  # imported here: both modules import this one
+
     card = json.loads((models_dir / "model.json").read_text(encoding="utf-8"))
     results = cleaning.load_clean_results() if results is None else results
     dataset = models.dataset(results, window=card["window"])
@@ -184,6 +189,18 @@ def run(
     for name, figure in figures.items():
         figure.savefig(figures_dir / FIGURES[name], dpi=150, bbox_inches="tight")
         plt.close(figure)
+
+    text = model_card.render(
+        card,
+        prediction.model_version(models_dir / "model.skops"),
+        table,
+        importance,
+        model_card.coefficients(model),
+        reference_rows,
+        proba,
+        test[models.TARGET],
+    )
+    (card_path or models_dir / model_card.FILE_NAME).write_text(text, encoding="utf-8")
     return table
 
 
