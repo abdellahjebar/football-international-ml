@@ -13,7 +13,8 @@ La documentation de scikit-learn signale que pickle et joblib peuvent exécuter 
 
 - Le modèle est sauvegardé au format **skops**. Une fiche l'accompagne : version des données, métriques, versions des bibliothèques.
 - Les données nettoyées sont stockées dans **SQLite** : un fichier, aucun service à faire tourner. PostgreSQL est déjà démontré dans le test Dev.
-- Le fichier Compose s'appelle **`docker-compose.yml`**, le nom donné par l'énoncé. Il lance le pipeline une fois, puis l'API FastAPI et le tableau de bord Streamlit, avec une seule commande.
+- Le fichier Compose s'appelle **`docker-compose.yml`**, le nom donné par l'énoncé. Il lance l'API FastAPI et le tableau de bord Streamlit avec une seule commande.
+- Au démarrage, `docker compose up` lance une seule fois un service de préparation : il vérifie les données et construit la base SQLite. Le modèle entraîné est versionné dans `models/` : la recherche d'hyperparamètres ne se relance pas à chaque démarrage, mais à la demande, avec `python -m football_ml.pipeline`.
 
 ## Conséquences
 

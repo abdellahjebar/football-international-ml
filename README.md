@@ -9,7 +9,18 @@ Analyse des résultats des matchs internationaux de football depuis 1872 et mod�
 Prérequis : Docker et Docker Compose.
 
 ```bash
-docker compose build lab
+docker compose up --build
+```
+
+Cette commande lance tout le projet :
+
+1. un service de préparation vérifie les données brutes et construit la base SQLite, puis s'arrête ;
+2. l'API démarre sur http://localhost:8000/docs ;
+3. le tableau de bord démarre sur http://localhost:8501.
+
+Les ports ne sont ouverts que sur la machine locale. Pour les notebooks et les tests :
+
+```bash
 docker compose up lab                       # JupyterLab sur http://localhost:8888
 docker compose run --rm lab pytest --cov    # tests
 ```
@@ -69,13 +80,7 @@ docker compose run --rm lab python -m football_ml.database
 
 ## API
 
-Une API FastAPI prédit l'issue d'un match à venir avec le modèle sauvegardé :
-
-```bash
-docker compose run --rm -p 127.0.0.1:8000:8000 lab uvicorn football_ml.api:app --host 0.0.0.0
-```
-
-La documentation interactive est sur http://localhost:8000/docs.
+Une API FastAPI prédit l'issue d'un match à venir avec le modèle sauvegardé. Elle démarre avec `docker compose up --build`, et sa documentation interactive est sur http://localhost:8000/docs.
 
 | Route | Rôle |
 |---|---|
@@ -99,6 +104,21 @@ Le modèle et l'état des équipes sont chargés une seule fois, au démarrage. 
 - une équipe ou une compétition dans une prédiction renvoie une erreur 422, comme tout autre champ invalide.
 
 Un test vérifie la cohérence avec le pipeline. On arrête les données la veille d'un match du test : l'API doit alors redonner exactement les probabilités que le pipeline a enregistrées pour ce match.
+
+## Tableau de bord
+
+Un tableau de bord Streamlit, sur http://localhost:8501 après `docker compose up --build`, compte quatre onglets :
+
+| Onglet | Contenu |
+|---|---|
+| Une équipe | Elo actuel et rang, bilan avec intervalle de confiance, courbe Elo interactive depuis le premier match, derniers matchs |
+| Comparer | Jusqu'à cinq équipes sur la même courbe Elo, et leurs bilans côte à côte |
+| Prédire un match | Les trois probabilités pour deux équipes, une compétition et un terrain au choix |
+| Le modèle | Résultats sur le test face aux références, précision par type de compétition, plus grandes surprises |
+
+Il lit la base SQLite, et deux de ses tableaux sont des requêtes de [sql/requetes.sql](sql/requetes.sql). Il prédit avec le même code que l'API ([prediction.py](src/football_ml/prediction.py)). Les tables sont mises en cache (`st.cache_data`) et le modèle n'est chargé qu'une fois (`st.cache_resource`).
+
+Les courbes reprennent la palette des figures du projet, validée pour les daltoniens. Chaque équipe garde sa couleur quand on en ajoute ou en retire une autre. Les tests exécutent le tableau de bord avec le testeur de Streamlit (`AppTest`) : chaque onglet, un changement d'équipe, une prédiction et le message d'erreur.
 
 ## Graphiques
 

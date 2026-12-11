@@ -1,0 +1,19 @@
+# Dashboard settings (streamlit run reads them from the working directory).
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+# Colors of the Scanlitt charter: action blue, body text, page and panel backgrounds.
+base = "light"
+primaryColor = "#124bff"
+textColor = "#2c2e55"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f7f7f7"
+font = "sans-serif"
