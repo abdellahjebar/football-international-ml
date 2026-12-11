@@ -16,3 +16,8 @@ Dockerfile
 .dockerignore
 # Generated locally: the Compose services build their own database.
 data/*.sqlite
+
+# The interface has its own image (web/Dockerfile): only its API contract is read by the tests.
+web/node_modules
+web/tools/node_modules
+web/dist
