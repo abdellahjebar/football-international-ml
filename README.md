@@ -144,6 +144,7 @@ Les choix de conception sont expliqués dans les [ADR](docs/adr) :
 | [0004](docs/adr/0004-log-loss-critere-de-choix.md) | La log loss comme critère de choix |
 | [0005](docs/adr/0005-variables-sans-fuite.md) | Variables calculées sans fuite |
 | [0006](docs/adr/0006-sauvegarde-du-modele-et-services.md) | Sauvegarde du modèle et services bonus |
+| [0007](docs/adr/0007-ordre-des-equipes-sur-terrain-neutre.md) | Ordre des équipes sans effet sur terrain neutre |
 
 ## Contribuer
 
