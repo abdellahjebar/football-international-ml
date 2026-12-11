@@ -30,8 +30,21 @@ Au chargement, chaque fichier est contrôlé par un schéma [pandera](https://pa
 |---|---|
 | [01_exploration](notebooks/01_exploration.ipynb) | Importation, structure, équipes, compétitions et périodes |
 | [02_preprocessing](notebooks/02_preprocessing.ipynb) | Valeurs manquantes, doublons, types, scores extrêmes, colonnes `result` et `total_goals` |
+| [03_analysis](notebooks/03_analysis.ipynb) | Équipes qui gagnent le plus, buts par match, avantage du terrain, compétitions, évolution, corrélations, tendances et limites |
 
 La CI réexécute chaque notebook de haut en bas sur les données figées.
+
+## Graphiques
+
+Les graphiques de l'analyse sont dans [reports/figures](reports/figures). Ils sont produits par le code ([plots.py](src/football_ml/plots.py)) et se régénèrent en une commande :
+
+```bash
+docker compose run --rm lab python -m football_ml.plots
+```
+
+| | |
+|---|---|
+| ![Issue des matchs selon le terrain](reports/figures/issues_selon_le_terrain.png) | ![Buts par match au fil des années](reports/figures/buts_par_match.png) |
 
 ## Décisions
 

@@ -8,6 +8,7 @@ def results(rows):
     columns = ["date", "home_team", "away_team", "home_score", "away_score"]
     frame = pd.DataFrame(rows, columns=columns)
     frame["date"] = pd.to_datetime(frame["date"])
+    frame["tournament"] = "Friendly"
     return frame
 
 
@@ -20,6 +21,12 @@ def test_outcome_and_goals():
     assert clean["total_goals"].tolist() == [3, 2, 3]
     assert clean["goal_diff"].tolist() == [1, 0, -3]
     assert clean["year"].tolist() == [2026, 2026, 2026]
+
+
+def test_competition_type():
+    tournaments = pd.Series(["Friendly", "FIFA World Cup qualification", "FIFA World Cup", "UEFA Nations League"])
+
+    assert cleaning.competition_type(tournaments).tolist() == ["friendly", "qualification", "tournament", "tournament"]
 
 
 def test_sorted_by_date_keeping_the_file_order_within_a_day():
@@ -60,3 +67,8 @@ def test_real_data_keeps_every_match():
     assert len(clean) == 50_093
     assert set(clean["result"]) == set(cleaning.RESULTS)
     assert clean["date"].is_monotonic_increasing
+    assert clean["competition"].value_counts().to_dict() == {
+        "friendly": 18_280,
+        "qualification": 16_036,
+        "tournament": 15_777,
+    }
