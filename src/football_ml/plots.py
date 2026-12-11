@@ -349,6 +349,29 @@ def confusion_matrices(confusions: dict[str, pd.DataFrame]) -> Figure:
     return figure
 
 
+@styled
+def reliability(y_true, proba: np.ndarray, bins: int = 10) -> Figure:
+    """Calibration curve of each outcome: observed frequency against predicted probability, by decile."""
+    figure, axes = _figure(6.5, 6)
+    axes.plot([0, 1], [0, 1], color=CONTEXT, linewidth=1, linestyle=(0, (4, 3)), label="Calibration parfaite")
+    for column, (outcome, colour) in enumerate(OUTCOME_COLOURS.items()):
+        frame = pd.DataFrame({"proba": proba[:, column], "observed": np.asarray(y_true) == outcome})
+        groups = frame.groupby(pd.qcut(frame["proba"], bins, duplicates="drop"), observed=True).mean()
+        axes.plot(
+            groups["proba"], groups["observed"], color=colour, marker="o", markersize=8, label=OUTCOME_LABELS[outcome]
+        )
+    axes.set_xlim(0, 1)
+    axes.set_ylim(0, 1)
+    axes.set_aspect("equal")
+    axes.xaxis.set_major_formatter(lambda value, _: percent(value))
+    axes.yaxis.set_major_formatter(lambda value, _: percent(value))
+    axes.set_xlabel("Probabilité prédite (par décile)")
+    axes.set_ylabel("Fréquence observée")
+    axes.set_title("Calibration des probabilités")
+    axes.legend(loc="upper left")
+    return figure
+
+
 def make_figures(results: pd.DataFrame, output_dir: Path = FIGURES_DIR) -> list[Path]:
     """Draws every figure of the analysis and saves it as PNG in `output_dir`."""
     output_dir.mkdir(parents=True, exist_ok=True)
