@@ -43,7 +43,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       message: item.msg ?? "",
       suggestions: item.suggestions ?? [],
     }));
-  const message = items[0]?.msg ?? (typeof body.detail === "string" ? body.detail : `Erreur ${response.status}`);
+  // Pydantic prefixes the message of a validator with "Value error, ".
+  const first = items[0]?.msg?.replace(/^Value error, /, "");
+  const message = first ?? (typeof body.detail === "string" ? body.detail : `Erreur ${response.status}`);
   throw new ApiError(response.status, message, unknownNames);
 }
 
