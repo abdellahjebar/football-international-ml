@@ -46,6 +46,22 @@ def test_prediction_gives_three_probabilities(app):
     assert sum(int(value.removesuffix(" %")) for value in shown) in (99, 100, 101)
 
 
+def test_prediction_is_explained(app):
+    app.button[0].click().run()
+
+    assert any(header.value == "Ce qui pèse dans la prédiction" for header in app.subheader)
+    explanation = next(table.value for table in app.dataframe if "Variables" in table.value.columns)
+    assert len(explanation) == 6
+    assert any("Modèle " in caption.value for caption in app.caption)
+
+
+def test_a_provisional_rating_is_flagged(app):
+    app.selectbox(key="home").set_value("Kárpátalja")  # 11 matches in the data
+    app.button[0].click().run()
+
+    assert any("Elo provisoire pour Kárpátalja" in warning.value for warning in app.warning)
+
+
 def test_same_team_twice_shows_an_error(app):
     app.selectbox(key="away").set_value("France")
     app.button[0].click().run()
