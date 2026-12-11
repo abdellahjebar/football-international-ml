@@ -26,6 +26,15 @@ NUMERIC = [*TEAM_COLUMNS, "elo_diff", "elo_expected", "neutral"]
 CATEGORICAL = ["level"]
 FEATURES = NUMERIC + CATEGORICAL
 ELO_ONLY = ["elo_diff", "neutral"]
+# Groups of related variables, shuffled together to measure their importance.
+FEATURE_GROUPS = {
+    "Elo": ["home_elo", "away_elo", "elo_diff", "elo_expected"],
+    "Forme récente": [f"{side}_{rate}_rate" for side in ("home", "away") for rate in ("win", "draw", "loss")],
+    "Buts récents": [f"{side}_goals_{kind}" for side in ("home", "away") for kind in ("for", "against")],
+    "Expérience": ["home_matches", "away_matches"],
+    "Terrain neutre": ["neutral"],
+    "Niveau de la compétition": ["level"],
+}
 TARGET = "result"
 
 

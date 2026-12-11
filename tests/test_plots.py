@@ -58,3 +58,16 @@ def test_model_figures_are_drawn():
     ):
         assert figure.axes
         plt.close(figure)
+
+
+def test_reliability_figure_is_drawn():
+    import numpy as np
+
+    rng = np.random.default_rng(0)
+    proba = rng.dirichlet([5, 2, 3], size=300)
+    y = np.array([rng.choice(["H", "D", "A"], p=p) for p in proba])
+
+    figure = plots.reliability(y, proba)
+
+    assert len(figure.axes[0].lines) == 4
+    plt.close(figure)
