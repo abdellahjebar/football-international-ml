@@ -11,6 +11,9 @@ scipy>=1.18,<1.19
 pandera[pandas]>=0.36,<0.37
 # Safe saving of the trained model, without pickle (ADR 0006).
 skops>=0.16,<0.17
+# Prediction API (bonus, ADR 0006).
+fastapi>=0.167,<0.168
+uvicorn>=0.56,<0.57
 jupyterlab>=4.6,<5
 # Build backend, so that the project installs as a package (pip install -e .) from the locked requirements.
 hatchling>=1.27,<2
