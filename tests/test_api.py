@@ -172,3 +172,12 @@ def test_the_api_carries_the_version_of_the_project():
     assert {"type": "json", "path": "web/openapi.json", "jsonpath": "$.info.version"} in config["packages"]["."][
         "extra-files"
     ]
+
+
+def test_the_contract_is_written_as_javascript_writes_it():
+    # release-please rewrites the contract with JavaScript, which writes 1.0 as 1: the file must already be that way.
+    contract = (ROOT / "web" / "openapi.json").read_text(encoding="utf-8")
+
+    assert '"maximum": 1,' in contract
+    assert ".0," not in contract
+    assert ".0\n" not in contract

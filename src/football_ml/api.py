@@ -212,12 +212,28 @@ def create_app(load: Callable[[], Predictor] = Predictor.load, today: Callable[[
 app = create_app()
 
 
+def _as_javascript(value: Any) -> Any:
+    """`value` with whole floats as integers: 1.0 is written 1, as JavaScript writes it.
+
+    release-please rewrites the version of the contract with JavaScript: without this, it would also turn every 1.0
+    into 1, and the contract would no longer match the API.
+    """
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, dict):
+        return {key: _as_javascript(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_as_javascript(item) for item in value]
+    return value
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Écrit le contrat OpenAPI de l'API.")
     parser.add_argument("output", type=Path, help="fichier JSON à écrire")
     arguments = parser.parse_args(argv)
     # The schema does not need the model: the application is not started.
-    arguments.output.write_text(json.dumps(app.openapi(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    contract = _as_javascript(app.openapi())
+    arguments.output.write_text(json.dumps(contract, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return 0
 
 
