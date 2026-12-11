@@ -372,6 +372,93 @@ def reliability(y_true, proba: np.ndarray, bins: int = 10) -> Figure:
     return figure
 
 
+def _decimal(value: float, digits: int = 3, sign: bool = False) -> str:
+    return f"{value:{'+' if sign else ''}.{digits}f}".replace(".", ",").replace("-", chr(0x2212))  # true minus sign
+
+
+@styled
+def slices(table: pd.DataFrame) -> Figure:
+    """Log loss of the model by slice of the test set (left) and difference with the Elo alone (right), with their
+    95 % intervals. Below zero on the right, the model does better than the Elo alone on that slice."""
+    rows = table.iloc[::-1].reset_index(drop=True)
+    labels = [f"{group}  ({count})" for group, count in zip(rows["group"], rows["matches"], strict=True)]
+    positions = np.arange(len(rows))
+    figure, (left, right) = plt.subplots(
+        1, 2, figsize=(11, 0.42 * len(rows) + 1.6), sharey=True, layout="constrained", width_ratios=(1, 1.15)
+    )
+    panels = (
+        (left, "log_loss", "Log loss du modèle (plus bas = meilleur)", False),
+        (right, "difference", "Écart avec l'Elo seul (sous 0 = le modèle fait mieux)", True),
+    )
+    for axes, column, title, signed in panels:
+        low, high = rows[f"{column}_low"], rows[f"{column}_high"]
+        axes.hlines(positions, low, high, color=BLUE, linewidth=2)
+        axes.plot(rows[column], positions, "o", color=BLUE, markersize=8, markeredgecolor="white", markeredgewidth=2)
+        for position, value, top in zip(positions, rows[column], high, strict=True):
+            axes.annotate(
+                _decimal(value, sign=signed),
+                (top, position),
+                xytext=(6, 0),
+                textcoords="offset points",
+                va="center",
+                fontsize=8,
+                color=TEXT_SECONDARY,
+            )
+        axes.set_title(title, fontsize=10)
+        axes.grid(axis="y", visible=False)
+        axes.xaxis.set_major_formatter(lambda value, _, s=signed: _decimal(value, 2, s))
+        axes.margins(x=0.15)
+    right.axvline(0, color=TEXT_SECONDARY, linewidth=1)
+    # A thin rule and a heading above each slice, from the bottom (the table is drawn upside down).
+    for name, block in rows.groupby("slice", sort=False):
+        top = block.index.max()
+        left.annotate(
+            name.upper(),
+            (0, top + 0.5),
+            xycoords=("axes fraction", "data"),
+            xytext=(-6, 0),
+            textcoords="offset points",
+            ha="right",
+            va="center",
+            fontsize=8,
+            fontweight="bold",
+            color=TEXT_SECONDARY,
+            annotation_clip=False,
+        )
+        if top < len(rows) - 1:
+            for axes in (left, right):
+                axes.axhline(top + 0.5, color=GRID, linewidth=0.8)
+    left.set_yticks(positions, labels)
+    left.set_ylim(-0.6, len(rows) - 0.4 + 0.5)
+    figure.suptitle("Qualité du modèle sur le test (2025-2026), par sous-groupe", x=0.01, ha="left", fontweight="bold")
+    return figure
+
+
+@styled
+def importance(table: pd.DataFrame) -> Figure:
+    """Increase of the log loss when a group of variables is shuffled, with its spread over the repetitions."""
+    rows = table.iloc[::-1]
+    figure, axes = _figure(8, 0.5 * len(rows) + 1.2)
+    axes.barh(rows.index, rows["importance"], color=BLUE, height=0.6, xerr=rows["std"], ecolor=TEXT_SECONDARY)
+    for position, (value, spread) in enumerate(zip(rows["importance"], rows["std"], strict=True)):
+        axes.annotate(
+            _decimal(value, 4),
+            (max(value, 0) + spread, position),
+            xytext=(6, 0),
+            textcoords="offset points",
+            va="center",
+            fontsize=9,
+            color=TEXT,
+        )
+    # Linear scale on purpose: the bars compare magnitudes, and the labels give the small values.
+    axes.grid(axis="y", visible=False)
+    axes.margins(x=0.12)
+    axes.xaxis.set_major_formatter(lambda value, _: _decimal(value, 1))
+    axes.set_xlabel("Hausse de la log loss quand le groupe de variables est mélangé")
+    axes.set_title("Variables les plus influentes (validation 2023-2024)")
+    return figure
+
+
 def make_figures(results: pd.DataFrame, output_dir: Path = FIGURES_DIR) -> list[Path]:
     """Draws every figure of the analysis and saves it as PNG in `output_dir`."""
     output_dir.mkdir(parents=True, exist_ok=True)
