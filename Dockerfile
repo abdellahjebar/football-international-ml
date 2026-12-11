@@ -16,11 +16,16 @@ RUN pip install --require-hashes -r requirements.txt
 
 COPY . .
 # The package installs in editable mode, so a mounted source folder is picked up without a rebuild.
+# var/ receives the SQLite database in the Compose services: a named volume mounted there keeps its owner.
 RUN pip install --no-deps --no-build-isolation --editable . \
  && useradd --system --create-home --uid 10001 app \
+ && mkdir -p /app/var \
  && chown -R app /app
 
 USER app
+
+# API (uvicorn) and dashboard (Streamlit), started by docker-compose.yml.
+EXPOSE 8000 8501
 
 
 FROM app AS dev

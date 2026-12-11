@@ -1,17 +1,74 @@
 # Services of the project (ADR 0002, ADR 0006).
+#   docker compose up --build             the whole project: API on http://localhost:8000/docs,
+#                                         dashboard on http://localhost:8501
 #   docker compose up lab                 JupyterLab on http://localhost:8888, to run the notebooks
 #   docker compose run --rm lab pytest    the tests
+# Every port is bound to the loopback interface: nothing is reachable from the network.
 name: football-international-ml
 
+x-app: &app
+  build:
+    context: .
+    target: app
+  image: football-international-ml:app
+  environment:
+    FOOTBALL_ML_DATABASE: /app/var/football.sqlite
+  volumes:
+    - database:/app/var
+
 services:
+  # Runs once: checks the raw data against their digests, then builds the SQLite database.
+  # The trained model is versioned in models/: the hyperparameter search does not run at each start (ADR 0006).
+  setup:
+    <<: *app
+    command: ["sh", "-c", "python -m football_ml.data && python -m football_ml.database"]
+    restart: "no"
+
+  api:
+    <<: *app
+    command: ["uvicorn", "football_ml.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
+  dashboard:
+    <<: *app
+    command: ["streamlit", "run", "src/football_ml/dashboard.py", "--server.address=0.0.0.0", "--server.port=8501"]
+    ports:
+      - "127.0.0.1:8501:8501"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+
   lab:
     build:
       context: .
       target: dev
     image: football-international-ml:dev
+    # Only when asked for (docker compose up lab, docker compose run lab): not part of docker compose up.
+    profiles: ["lab"]
     # Local use only: bound to the loopback interface, so no token is needed.
     command: ["jupyter", "lab", "--ip=0.0.0.0", "--port=8888", "--no-browser", "--ServerApp.token=", "--ServerApp.password="]
     ports:
       - "127.0.0.1:8888:8888"
     volumes:
       - .:/app
+
+volumes:
+  database:
