@@ -7,7 +7,7 @@
 
 Les tests comportementaux vérifient que le modèle fait ce qu'on attend de lui, quels que soient ses scores. L'un d'eux demande que, sur terrain neutre, inverser les deux équipes inverse les probabilités. Le modèle ne le respecte pas : sur 400 paires d'équipes établies, l'écart moyen est de 2,4 points, et il monte jusqu'à 10,6 points.
 
-La cause est dans les données. Sur terrain neutre, l'équipe nommée en premier gagne 41 % des matchs depuis 2010, contre 34 % pour l'autre, alors que l'écart moyen de leurs Elo est d'environ un point. L'ordre porte une information (pays organisateur, convention d'écriture), et le modèle l'a apprise. Pour un match à venir saisi par un utilisateur, en revanche, cet ordre est arbitraire.
+La cause est en partie dans les données. Sur terrain neutre, l'équipe nommée en premier gagne 41 % des matchs depuis 2010, contre 34 % pour l'autre. L'essentiel de cet écart vient de l'Elo : elle est en moyenne plus forte de 19 points. Mais il reste un surplus : elle obtient 53,4 % des points quand l'Elo en prévoit 52,4 % (51,8 % contre 50,4 % sur la validation, où l'écart d'Elo n'est que d'un point). L'ordre porte donc un peu d'information (pays organisateur, convention d'écriture), et le modèle l'a apprise. Pour un match à venir saisi par un utilisateur, en revanche, cet ordre est arbitraire.
 
 ## Décision
 
