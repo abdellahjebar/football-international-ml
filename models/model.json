@@ -6,6 +6,12 @@
   "params": {
     "alpha": 24.658329458549105
   },
+  "quality_gate": {
+    "difference": -0.009433916834193402,
+    "low": -0.014641840419881116,
+    "high": -0.0040355456205488265,
+    "passed": true
+  },
   "calibrated": false,
   "calibration_check": {
     "difference": -0.0007802629883194257,

@@ -2,6 +2,9 @@
 
 The variables of a match to come are those of `features.FeatureBuilder` after the last match of the data, with
 the form window of the saved model (read from its card): the same code that built the training data.
+
+On neutral ground, the prediction is the average of both orders of the teams (ADR 0007): in the data, the team named
+first wins more often even at equal Elo, but for a match to come the order a user types is arbitrary.
 """
 
 import difflib
@@ -78,6 +81,10 @@ class Predictor:
         """Every team with its current state, highest Elo first."""
         return self.builder.snapshot().rename_axis("team").reset_index()
 
+    def _proba(self, row: dict):
+        frame = pd.DataFrame([row])[models.FEATURES].assign(neutral=int(row["neutral"]))
+        return evaluation.ordered_proba(self.model, frame)[0]
+
     def predict(self, home_team: str, away_team: str, neutral: bool = False, tournament: str = "Friendly") -> dict:
         """Probabilities of a home win, a draw and an away win for a match played after the last one of the data.
 
@@ -89,8 +96,11 @@ class Predictor:
         self.check_team(away_team)
         self.check_tournament(tournament)
         row = self.builder.variables(home_team, away_team, neutral, tournament)
-        frame = pd.DataFrame([row])[models.FEATURES].assign(neutral=int(neutral))
-        proba = evaluation.ordered_proba(self.model, frame)[0]
+        proba = self._proba(row)
+        if neutral:
+            # On neutral ground the order of the teams is arbitrary: average both orders (ADR 0007).
+            swapped = self._proba(self.builder.variables(away_team, home_team, neutral, tournament))
+            proba = (proba + swapped[::-1]) / 2
         probabilities = {OUTCOME_LABELS[outcome]: float(p) for outcome, p in zip(cleaning.RESULTS, proba, strict=True)}
         return {
             "probabilities": probabilities,

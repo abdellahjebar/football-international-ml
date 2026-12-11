@@ -35,7 +35,11 @@ def test_home_advantage_and_elo_move_the_prediction(predictor):
 
 def test_prediction_matches_the_pipeline_on_a_test_match(results):
     # With the data stopped the day before, the predictor must give back what the pipeline saved for that match.
-    saved = pd.read_csv(database.PREDICTIONS, parse_dates=["date"]).iloc[0]
+    # A match at home: on neutral ground the predictor averages both orders on purpose (ADR 0007).
+    saved = pd.read_csv(database.PREDICTIONS, parse_dates=["date"]).merge(
+        results[["date", "home_team", "away_team", "neutral"]], on=["date", "home_team", "away_team"]
+    )
+    saved = saved[~saved["neutral"]].iloc[0]
     match = results[
         (results["date"] == saved["date"])
         & (results["home_team"] == saved["home_team"])

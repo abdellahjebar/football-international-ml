@@ -78,6 +78,12 @@ def test_run_writes_a_loadable_model_and_its_card(tmp_path):
     np.testing.assert_allclose(predictions[["proba_H", "proba_D", "proba_A"]].sum(axis=1), 1)
     _, _, test = models.split(models.dataset(cleaning.load_clean_results()))
     assert model.predict_proba(test[models.FEATURES].head(3)).shape == (3, 3)
+    assert saved["quality_gate"]["passed"]
+
+    # Training is reproducible (ML Test Score, test Infra 1): a second run gives the same model and predictions.
+    again = pipeline.run(config, tmp_path / "models_again", tmp_path / "reports_again")
+    assert again["params"] == card["params"]
+    pd.testing.assert_frame_equal(predictions, pd.read_csv(tmp_path / "reports_again" / "predictions_test.csv"))
 
 
 def test_main_prints_the_chosen_model(monkeypatch, capsys):
@@ -87,3 +93,37 @@ def test_main_prints_the_chosen_model(monkeypatch, capsys):
 
     assert pipeline.main(["--n-iter", "3"]) == 0
     assert "Modèle retenu : M" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "proba",
+    [
+        np.array([[0.5, 0.3, np.nan]]),
+        np.array([[1.2, -0.1, -0.1]]),
+        np.array([[0.5, 0.3, 0.3]]),
+        np.array([[0.5, 0.5]]),
+    ],
+)
+def test_invalid_probabilities_are_refused(proba):
+    with pytest.raises(pipeline.QualityGateError):
+        pipeline.check_probabilities(proba)
+
+
+def test_quality_gate_refuses_a_model_no_better_than_the_elo_alone(dataset):
+    train, _ = pipeline.training_rows(dataset, "2010")
+    _, validation, _ = models.split(dataset)
+    elo_alone = pipeline._fit(models.baselines()["Elo seul"], train, None)
+
+    with pytest.raises(pipeline.QualityGateError, match="ne bat pas"):
+        pipeline.quality_gate(elo_alone, dataset, "2010", validation)
+
+
+def test_quality_gate_lets_a_better_model_through(dataset):
+    train, _ = pipeline.training_rows(dataset, "2010")
+    _, validation, _ = models.split(dataset)
+    model = pipeline._fit(models.candidates()["Régression logistique"], train, None)
+
+    gate = pipeline.quality_gate(model, dataset, "2010", validation)
+
+    assert gate["passed"]
+    assert gate["high"] < 0
