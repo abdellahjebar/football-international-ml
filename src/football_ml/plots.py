@@ -1,0 +1,274 @@
+"""Figures of the analysis, in one shared style. `make_figures` writes them all to reports/figures.
+
+Colours come from a palette checked for colour-vision deficiencies (the first three categorical slots pass on
+every pair). Two of them have low contrast on white, so values are written on the marks.
+"""
+
+import functools
+from pathlib import Path
+
+import matplotlib as mpl
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.figure import Figure
+
+from football_ml import analysis
+from football_ml.cleaning import AWAY_WIN, COMPETITIONS, DRAW, HOME_WIN
+
+FIGURES_DIR = Path(__file__).resolve().parents[2] / "reports" / "figures"
+
+BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
+RED, NEUTRAL_GREY = "#ec4647", "#efefef"
+TEXT, TEXT_SECONDARY, GRID, CONTEXT = "#191919", "#666666", "#e6e6e6", "#b3b3b3"
+
+OUTCOME_COLOURS = {HOME_WIN: BLUE, DRAW: ORANGE, AWAY_WIN: AQUA}
+OUTCOME_LABELS = {HOME_WIN: "Victoire à domicile", DRAW: "Match nul", AWAY_WIN: "Victoire à l'extérieur"}
+COMPETITION_LABELS = {"friendly": "Amicaux", "qualification": "Qualifications", "tournament": "Tournois"}
+VARIABLE_LABELS = {
+    "home_score": "Buts de l'équipe qui reçoit",
+    "away_score": "Buts de l'équipe qui se déplace",
+    "total_goals": "Total de buts",
+    "goal_diff": "Écart de buts",
+    "year": "Année",
+    "neutral": "Terrain neutre",
+}
+# Pairs linked by construction: total_goals and goal_diff are computed from the two scores.
+SCORES = ("home_score", "away_score", "total_goals", "goal_diff")
+MECHANICAL = {frozenset(pair) for pair in ((a, b) for a in SCORES for b in SCORES if a != b)} - {
+    frozenset(("home_score", "away_score"))
+}
+
+STYLE = {
+    "figure.dpi": 100,
+    "font.size": 10,
+    "axes.titlesize": 12,
+    "axes.titleweight": "bold",
+    "axes.titlelocation": "left",
+    "axes.labelcolor": TEXT_SECONDARY,
+    "axes.edgecolor": CONTEXT,
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "axes.grid": True,
+    "axes.axisbelow": True,
+    "grid.color": GRID,
+    "grid.linewidth": 0.8,
+    "xtick.color": TEXT_SECONDARY,
+    "ytick.color": TEXT_SECONDARY,
+    "text.color": TEXT,
+    "legend.frameon": False,
+    "lines.linewidth": 2,
+}
+
+
+def percent(value: float) -> str:
+    """French percentage, with a space before the sign."""
+    return f"{value * 100:.0f} %"
+
+
+def styled(draw):
+    """Draws the figure in the shared style, without changing matplotlib's global settings."""
+
+    @functools.wraps(draw)
+    def wrapper(*args, **kwargs):
+        with mpl.rc_context(STYLE):
+            return draw(*args, **kwargs)
+
+    return wrapper
+
+
+def _figure(width: float = 9, height: float = 4.5) -> tuple[Figure, plt.Axes]:
+    return plt.subplots(figsize=(width, height), layout="constrained")
+
+
+@styled
+def matches_per_year(years: pd.DataFrame, last_complete_year: int) -> Figure:
+    """Number of matches per year; the years still in progress are hollow points on a dashed line."""
+    figure, axes = _figure()
+    complete = years.loc[:last_complete_year, "matches"]
+    axes.plot(complete.index, complete, color=BLUE)
+    partial = years.loc[last_complete_year:, "matches"]
+    axes.plot(partial.index, partial, color=BLUE, linestyle=(0, (2, 2)))
+    axes.plot(partial.index[1:], partial.iloc[1:], "o", markersize=8, markerfacecolor="white", color=BLUE)
+    events = (
+        (1916, "Guerre 1914-1918", (0, 40), "center"),
+        (1942, "Guerre 1939-1945", (0, 70), "center"),
+        (2020, "Covid-19", (-30, -30), "right"),
+    )
+    for year, label, offset, align in events:
+        axes.annotate(
+            label,
+            (year, years.loc[year, "matches"]),
+            xytext=offset,
+            textcoords="offset points",
+            ha=align,
+            va="center",
+            color=TEXT_SECONDARY,
+            arrowprops={"arrowstyle": "-", "color": CONTEXT, "shrinkA": 2, "shrinkB": 2},
+        )
+    axes.text(
+        0.01,
+        0.97,
+        f"Point creux : {years.index.max()}, année en cours",
+        transform=axes.transAxes,
+        color=TEXT_SECONDARY,
+        va="top",
+    )
+    axes.set_title("Matchs internationaux par année")
+    axes.set_ylabel("Matchs")
+    axes.grid(axis="x", visible=False)
+    axes.set_ylim(bottom=0)
+    return figure
+
+
+@styled
+def outcomes_by_venue(results: pd.DataFrame) -> Figure:
+    """Share of each outcome at home and on neutral ground, for all matches and for each type of competition."""
+    rows = [("Tous les matchs", results)] + [
+        (COMPETITION_LABELS[kind], results[results["competition"] == kind]) for kind in COMPETITIONS
+    ]
+    labels, shares = [], []
+    for name, subset in rows:
+        venue = analysis.outcome_shares(subset, "neutral")
+        for neutral, venue_label in ((False, "à domicile"), (True, "sur terrain neutre")):
+            labels.append(f"{name}, {venue_label}")
+            shares.append(venue.loc[neutral])
+    shares = pd.DataFrame(shares, index=labels)
+
+    figure, axes = _figure(9, 5)
+    positions = np.arange(len(shares))[::-1] + np.repeat(np.arange(len(rows))[::-1] * 0.6, 2)
+    left = np.zeros(len(shares))
+    for outcome, colour in OUTCOME_COLOURS.items():
+        widths = shares[outcome].to_numpy()
+        axes.barh(
+            positions,
+            widths,
+            left=left,
+            height=0.8,
+            color=colour,
+            edgecolor="white",
+            linewidth=2,
+            label=OUTCOME_LABELS[outcome],
+        )
+        for y, x, width in zip(positions, left, widths, strict=True):
+            ink = "white" if colour == BLUE else TEXT
+            axes.text(x + width / 2, y, percent(width), ha="center", va="center", color=ink, fontweight="bold")
+        left += widths
+    axes.set_yticks(positions, shares.index)
+    axes.set_xlim(0, 1)
+    axes.set_xticks([])
+    axes.grid(visible=False)
+    axes.spines[:].set_visible(False)
+    axes.tick_params(left=False)
+    axes.set_title("Issue des matchs selon le terrain")
+    axes.legend(loc="upper center", bbox_to_anchor=(0.5, 0), ncols=3, handlelength=1)
+    return figure
+
+
+@styled
+def top_scoring_teams(records: pd.DataFrame, count: int = 15) -> Figure:
+    """The teams that scored the most goals since 1872."""
+    top = records.nlargest(count, "goals_for").iloc[::-1]
+    figure, axes = _figure(9, 5)
+    bars = axes.barh(top.index, top["goals_for"], height=0.7, color=BLUE)
+    axes.bar_label(
+        bars, labels=[f"{value:,}".replace(",", " ") for value in top["goals_for"]], padding=4, color=TEXT_SECONDARY
+    )
+    axes.set_title(f"Les {count} équipes qui ont marqué le plus de buts")
+    axes.set_xlabel("Buts marqués depuis 1872")
+    axes.grid(axis="y", visible=False)
+    axes.tick_params(left=False)
+    return figure
+
+
+@styled
+def goals_per_year(years: pd.DataFrame) -> Figure:
+    """Mean goals per match each year, and its rolling mean over ten years."""
+    figure, axes = _figure()
+    axes.plot(years.index, years["mean_goals"], color=CONTEXT, linewidth=1, label="Moyenne de l'année")
+    axes.plot(years.index, years["rolling_mean_goals"], color=BLUE, label="Moyenne sur 10 ans")
+    axes.set_title("Buts par match au fil des années")
+    axes.set_ylabel("Buts par match")
+    axes.set_ylim(bottom=0)
+    axes.grid(axis="x", visible=False)
+    axes.legend(loc="upper right")
+    return figure
+
+
+@styled
+def correlation_matrix(results: pd.DataFrame) -> Figure:
+    """Spearman correlations between match variables; pairs linked by construction are hatched."""
+    variables = list(VARIABLE_LABELS)
+    corr = results[variables].astype(float).corr(method="spearman")
+    # Lower triangle without the diagonal: rows from the second variable, columns up to the last but one.
+    rows, columns = variables[1:], variables[:-1]
+    corr = corr.loc[rows, columns]
+    hidden = np.array([[i < j for j in range(len(columns))] for i in range(len(rows))])
+    mechanical = np.array([[frozenset((a, b)) in MECHANICAL for b in columns] for a in rows])
+    colours = LinearSegmentedColormap.from_list("diverging", [BLUE, NEUTRAL_GREY, RED])
+
+    figure, axes = _figure(8, 6)
+    image = axes.imshow(np.ma.masked_where(hidden | mechanical, corr), cmap=colours, vmin=-1, vmax=1)
+    for i, j in zip(*np.nonzero(~hidden), strict=True):
+        value = f"{corr.iloc[i, j]:.2f}".replace(".", ",")
+        if mechanical[i, j]:
+            axes.add_patch(
+                plt.Rectangle((j - 0.5, i - 0.5), 1, 1, facecolor="white", edgecolor=CONTEXT, hatch="///", linewidth=0)
+            )
+            axes.text(
+                j,
+                i,
+                value,
+                ha="center",
+                va="center",
+                color=TEXT_SECONDARY,
+                bbox={"facecolor": "white", "edgecolor": "none", "pad": 2},
+            )
+        else:
+            axes.text(j, i, value, ha="center", va="center", color=TEXT)
+    axes.set_xticks(range(len(columns)), [VARIABLE_LABELS[column] for column in columns], rotation=35, ha="right")
+    axes.set_yticks(range(len(rows)), [VARIABLE_LABELS[row] for row in rows])
+    axes.grid(visible=False)
+    axes.spines[:].set_visible(False)
+    axes.tick_params(left=False, bottom=False)
+    figure.colorbar(image, ax=axes, shrink=0.7, label="Corrélation de Spearman")
+    axes.set_title("Corrélations entre les variables d'un match")
+    figure.text(
+        0.01,
+        0,
+        "Cases hachurées : variables liées par construction (le total et l'écart sont calculés à partir des scores).",
+        color=TEXT_SECONDARY,
+        fontsize=9,
+        va="top",
+    )
+    return figure
+
+
+def make_figures(results: pd.DataFrame, output_dir: Path = FIGURES_DIR) -> list[Path]:
+    """Draws every figure of the analysis and saves it as PNG in `output_dir`."""
+    output_dir.mkdir(parents=True, exist_ok=True)
+    years = analysis.goals_per_year(results)
+    last = results["date"].max()
+    last_complete_year = last.year if (last.month, last.day) == (12, 31) else last.year - 1
+    figures = {
+        "matchs_par_annee": matches_per_year(years, last_complete_year),
+        "issues_selon_le_terrain": outcomes_by_venue(results),
+        "equipes_qui_marquent_le_plus": top_scoring_teams(analysis.team_records(results)),
+        "buts_par_match": goals_per_year(years),
+        "matrice_de_correlation": correlation_matrix(results),
+    }
+    paths = []
+    for name, figure in figures.items():
+        path = output_dir / f"{name}.png"
+        figure.savefig(path, dpi=150, bbox_inches="tight")
+        plt.close(figure)
+        paths.append(path)
+    return paths
+
+
+if __name__ == "__main__":
+    from football_ml import cleaning
+
+    for path in make_figures(cleaning.load_clean_results()):
+        print(path)
