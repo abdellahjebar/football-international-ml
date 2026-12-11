@@ -9,6 +9,8 @@ seaborn>=0.13.2,<0.14
 # Statistical tests (chi-squared) in the analysis.
 scipy>=1.18,<1.19
 pandera[pandas]>=0.36,<0.37
+# Safe saving of the trained model, without pickle (ADR 0006).
+skops>=0.16,<0.17
 jupyterlab>=4.6,<5
 # Build backend, so that the project installs as a package (pip install -e .) from the locked requirements.
 hatchling>=1.27,<2
