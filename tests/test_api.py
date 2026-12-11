@@ -1,10 +1,12 @@
 import datetime
+import json
 import math
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
+import football_ml
 from football_ml import api, prediction
 
 ROOT = Path(api.__file__).parents[2]
@@ -158,3 +160,15 @@ def test_the_versioned_contract_is_up_to_date(tmp_path):
     assert (tmp_path / "openapi.json").read_text(encoding="utf-8") == (ROOT / "web" / "openapi.json").read_text(
         encoding="utf-8"
     )
+
+
+def test_the_api_carries_the_version_of_the_project():
+    # release-please bumps pyproject.toml and, through extra-files, the version of the versioned contract.
+    config = json.loads((ROOT / "release-please-config.json").read_text(encoding="utf-8"))
+    contract = json.loads((ROOT / "web" / "openapi.json").read_text(encoding="utf-8"))
+
+    assert api.app.version == football_ml.__version__
+    assert contract["info"]["version"] == football_ml.__version__
+    assert {"type": "json", "path": "web/openapi.json", "jsonpath": "$.info.version"} in config["packages"]["."][
+        "extra-files"
+    ]

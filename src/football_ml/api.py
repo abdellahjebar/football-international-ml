@@ -24,6 +24,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+import football_ml
 from football_ml.prediction import STALE_AFTER_DAYS, Predictor, UnknownNameError
 
 Outcome = Literal["home_win", "draw", "away_win"]
@@ -124,7 +125,7 @@ def create_app(load: Callable[[], Predictor] = Predictor.load, today: Callable[[
         title="Football international : prédiction",
         description="Probabilités de victoire à domicile, de nul et de victoire à l'extérieur d'un match international"
         " à venir, avec le modèle du projet (régression logistique sur l'Elo et la forme récente).",
-        version="1.0.0",
+        version=football_ml.__version__,
         lifespan=lifespan,
     )
 
