@@ -1,0 +1,566 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Football international : prédiction",
+    "description": "Probabilités de victoire à domicile, de nul et de victoire à l'extérieur d'un match international à venir, avec le modèle du projet (régression logistique sur l'Elo et la forme récente).",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "État du service",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/model": {
+      "get": {
+        "summary": "Fiche du modèle qui sert les prédictions",
+        "operationId": "model_model_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teams": {
+      "get": {
+        "summary": "Toutes les équipes, de la mieux classée à la moins bien classée (Elo)",
+        "operationId": "teams_teams_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TeamState"
+                  },
+                  "type": "array",
+                  "title": "Response Teams Teams Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tournaments": {
+      "get": {
+        "summary": "Toutes les compétitions, telles qu'elles sont nommées dans les données",
+        "operationId": "tournaments_tournaments_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array",
+                  "title": "Response Tournaments Tournaments Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/teams/{team}": {
+      "get": {
+        "summary": "État actuel d'une équipe",
+        "operationId": "team_teams__team__get",
+        "parameters": [
+          {
+            "name": "team",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Team"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamState"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Équipe inconnue, avec les noms les plus proches."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/predictions": {
+      "post": {
+        "summary": "Prédire l'issue d'un match à venir",
+        "operationId": "predict_predictions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PredictionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Équipe ou compétition inconnue."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Health": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "trained_until": {
+            "type": "string",
+            "title": "Trained Until"
+          },
+          "data_until": {
+            "type": "string",
+            "title": "Data Until"
+          },
+          "data_age_days": {
+            "type": "integer",
+            "title": "Data Age Days",
+            "description": "Jours écoulés depuis le dernier match connu."
+          },
+          "data_stale": {
+            "type": "boolean",
+            "title": "Data Stale",
+            "description": "Données de plus de 120 jours : au moins une fenêtre internationale manque."
+          },
+          "teams": {
+            "type": "integer",
+            "title": "Teams"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "model",
+          "model_version",
+          "trained_until",
+          "data_until",
+          "data_age_days",
+          "data_stale",
+          "teams"
+        ],
+        "title": "Health"
+      },
+      "ModelInfo": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "Empreinte du fichier du modèle."
+          },
+          "card": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Card",
+            "description": "Fiche du modèle : choix, réglages, mesures, données, versions."
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "card"
+        ],
+        "title": "ModelInfo"
+      },
+      "PredictionRequest": {
+        "properties": {
+          "home_team": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Home Team",
+            "description": "Équipe qui reçoit, ou première nommée sur terrain neutre."
+          },
+          "away_team": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Away Team",
+            "description": "Équipe qui se déplace."
+          },
+          "neutral": {
+            "type": "boolean",
+            "title": "Neutral",
+            "description": "Match joué sur terrain neutre.",
+            "default": false
+          },
+          "tournament": {
+            "type": "string",
+            "title": "Tournament",
+            "description": "Compétition, telle qu'elle est nommée dans les données.",
+            "default": "Friendly"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "home_team",
+          "away_team"
+        ],
+        "title": "PredictionRequest",
+        "examples": [
+          {
+            "away_team": "Brazil",
+            "home_team": "France",
+            "neutral": true,
+            "tournament": "Friendly"
+          }
+        ]
+      },
+      "PredictionResponse": {
+        "properties": {
+          "home_team": {
+            "type": "string",
+            "title": "Home Team"
+          },
+          "away_team": {
+            "type": "string",
+            "title": "Away Team"
+          },
+          "neutral": {
+            "type": "boolean",
+            "title": "Neutral"
+          },
+          "tournament": {
+            "type": "string",
+            "title": "Tournament"
+          },
+          "level": {
+            "type": "string",
+            "title": "Level",
+            "description": "Niveau de la compétition, qui fixe le poids du match dans l'Elo."
+          },
+          "probabilities": {
+            "$ref": "#/components/schemas/Probabilities"
+          },
+          "most_likely": {
+            "type": "string",
+            "enum": [
+              "home_win",
+              "draw",
+              "away_win"
+            ],
+            "title": "Most Likely"
+          },
+          "home_elo": {
+            "type": "number",
+            "title": "Home Elo"
+          },
+          "away_elo": {
+            "type": "number",
+            "title": "Away Elo"
+          },
+          "data_until": {
+            "type": "string",
+            "title": "Data Until",
+            "description": "Date du dernier match connu : l'état des équipes est celui de ce jour."
+          },
+          "explanation": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Shift"
+            },
+            "type": "object",
+            "title": "Explanation",
+            "description": "Pour chaque groupe de variables, écart de probabilité dû à ce groupe : la prédiction moins la prédiction où ce groupe prend sa valeur moyenne de l'entraînement. Les écarts ne s'additionnent pas exactement."
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "description": "Limites de cette prédiction, par exemple un Elo encore provisoire."
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version",
+            "description": "Empreinte du fichier du modèle qui a fait la prédiction."
+          }
+        },
+        "type": "object",
+        "required": [
+          "home_team",
+          "away_team",
+          "neutral",
+          "tournament",
+          "level",
+          "probabilities",
+          "most_likely",
+          "home_elo",
+          "away_elo",
+          "data_until",
+          "explanation",
+          "warnings",
+          "model_version"
+        ],
+        "title": "PredictionResponse"
+      },
+      "Probabilities": {
+        "properties": {
+          "home_win": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Home Win"
+          },
+          "draw": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Draw"
+          },
+          "away_win": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Away Win"
+          }
+        },
+        "type": "object",
+        "required": [
+          "home_win",
+          "draw",
+          "away_win"
+        ],
+        "title": "Probabilities"
+      },
+      "Shift": {
+        "properties": {
+          "home_win": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Home Win"
+          },
+          "draw": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Draw"
+          },
+          "away_win": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Away Win"
+          }
+        },
+        "type": "object",
+        "required": [
+          "home_win",
+          "draw",
+          "away_win"
+        ],
+        "title": "Shift"
+      },
+      "TeamState": {
+        "properties": {
+          "team": {
+            "type": "string",
+            "title": "Team"
+          },
+          "elo": {
+            "type": "number",
+            "title": "Elo"
+          },
+          "matches": {
+            "type": "integer",
+            "title": "Matches"
+          },
+          "win_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Rate",
+            "description": "Part de victoires sur les derniers matchs (fenêtre du modèle)."
+          },
+          "draw_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draw Rate"
+          },
+          "loss_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Rate"
+          },
+          "goals_for": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goals For",
+            "description": "Buts marqués par match sur les derniers matchs."
+          },
+          "goals_against": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goals Against"
+          }
+        },
+        "type": "object",
+        "required": [
+          "team",
+          "elo",
+          "matches",
+          "win_rate",
+          "draw_rate",
+          "loss_rate",
+          "goals_for",
+          "goals_against"
+        ],
+        "title": "TeamState"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

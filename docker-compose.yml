@@ -1,6 +1,6 @@
 # Services of the project (ADR 0002, ADR 0006).
-#   docker compose up --build             the whole project: API on http://localhost:8000/docs,
-#                                         dashboard on http://localhost:8501
+#   docker compose up --build             the whole project: interface on http://localhost:8080,
+#                                         API on http://localhost:8000/docs, dashboard on http://localhost:8501
 #   docker compose up lab                 JupyterLab on http://localhost:8888, to run the notebooks
 #   docker compose run --rm lab pytest    the tests
 # Every port is bound to the loopback interface: nothing is reachable from the network.
@@ -54,6 +54,27 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
+    restart: unless-stopped
+
+  # The React interface (ADR 0008): nginx serves it and forwards /api to the API.
+  web:
+    build:
+      context: web
+    image: football-international-ml:web
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    read_only: true
+    tmpfs:
+      - /tmp
     restart: unless-stopped
 
   lab:

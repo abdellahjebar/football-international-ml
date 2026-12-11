@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+/* Light mode only: the dark: classes of the components apply only under a .dark class, which is never set. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* The only accent colour: the blue of the Scanlitt charter, on the zinc neutrals of the components. */
+  --color-accent: #124bff;
+  --color-accent-strong: #0a37c7;
+}
+
+body {
+  @apply bg-zinc-50 text-zinc-900 antialiased;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+}

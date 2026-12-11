@@ -85,6 +85,35 @@ jobs:
       - name: Run the notebooks
         run: pytest --nbmake notebooks/
 
+  interface:
+    # Name required by the main branch ruleset: change both together.
+    name: Interface
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            web/tools/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --prefix tools --no-audit --no-fund
+      # web/openapi.json is checked against the API by the Python tests; here, the types against openapi.json.
+      - name: The API types match the contract
+        run: npm run types && git diff --exit-code src/api/schema.d.ts
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
   launch:
     # Name required by the main branch ruleset: change both together.
     name: Lancement
@@ -107,6 +136,10 @@ jobs:
             | jq --exit-status '(.probabilities | add) as $total | $total > 0.999 and $total < 1.001'
       - name: The dashboard answers
         run: curl --fail --silent --show-error localhost:8501/_stcore/health
+      - name: The interface answers and reaches the API
+        run: |
+          curl --fail --silent --show-error localhost:8080/ | grep --quiet '<div id="root">'
+          curl --fail --silent --show-error localhost:8080/api/health | jq --exit-status '.status == "ok"'
       - name: Logs of the services
         if: failure()
         run: docker compose logs

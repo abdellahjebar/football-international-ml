@@ -38,3 +38,34 @@ updates:
     ignore:
       - dependency-name: python
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # The interface (ADR 0008).
+  - package-ecosystem: npm
+    directories: ["/web", "/web/tools"]
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+    groups:
+      web:
+        patterns: ["*"]
+    ignore:
+      # typescript-eslint supports TypeScript below 6.1, openapi-typescript TypeScript 5: raised by hand.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: docker
+    directory: /web
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+    groups:
+      web-images:
+        patterns: ["*"]
+    ignore:
+      # Node 24 (LTS) and the stable branch of nginx (even minor numbers): patches only.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+      - dependency-name: nginxinc/nginx-unprivileged
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

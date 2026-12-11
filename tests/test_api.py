@@ -1,10 +1,13 @@
 import datetime
 import math
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from football_ml import api, prediction
+
+ROOT = Path(api.__file__).parents[2]
 
 
 @pytest.fixture(scope="module")
@@ -138,4 +141,20 @@ def test_unknown_team_gives_a_404_with_suggestions(client):
 def test_openapi_documents_the_endpoints(client):
     paths = client.get("/openapi.json").json()["paths"]
 
-    assert {"/health", "/model", "/teams", "/teams/{team}", "/predictions"} <= set(paths)
+    assert {"/health", "/model", "/teams", "/teams/{team}", "/tournaments", "/predictions"} <= set(paths)
+
+
+def test_tournaments(client):
+    tournaments = client.get("/tournaments").json()
+
+    assert "Friendly" in tournaments
+    assert "FIFA World Cup" in tournaments
+    assert tournaments == sorted(tournaments)
+
+
+def test_the_versioned_contract_is_up_to_date(tmp_path):
+    # The interface generates its types from web/openapi.json: regenerate both after changing the API.
+    assert api.main([str(tmp_path / "openapi.json")]) == 0
+    assert (tmp_path / "openapi.json").read_text(encoding="utf-8") == (ROOT / "web" / "openapi.json").read_text(
+        encoding="utf-8"
+    )
