@@ -1,0 +1,9 @@
+{
+  "name": "football-international-ml-web-tools",
+  "private": true,
+  "description": "Générateur des types de l'API, à part : openapi-typescript demande TypeScript 5, l'interface utilise TypeScript 6.",
+  "devDependencies": {
+    "openapi-typescript": "^7.13.0",
+    "typescript": "~5.9"
+  }
+}

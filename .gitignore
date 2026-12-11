@@ -33,3 +33,7 @@ htmlcov/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Interface (web/): dependencies and build output
+node_modules/
+/web/dist/
