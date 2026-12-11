@@ -196,23 +196,55 @@ def goals_per_year(years: pd.DataFrame) -> Figure:
     return figure
 
 
-@styled
-def correlation_matrix(results: pd.DataFrame) -> Figure:
-    """Spearman correlations between match variables; pairs linked by construction are hatched."""
-    variables = list(VARIABLE_LABELS)
-    corr = results[variables].astype(float).corr(method="spearman")
+FEATURE_LABELS = {
+    "home_elo": "Elo de l'équipe qui reçoit",
+    "away_elo": "Elo de l'équipe qui se déplace",
+    "elo_diff": "Écart d'Elo",
+    "elo_expected": "Résultat attendu selon l'Elo",
+    "home_win_rate": "Victoires récentes (reçoit)",
+    "away_win_rate": "Victoires récentes (se déplace)",
+    "home_goals_for": "Buts marqués récents (reçoit)",
+    "home_goals_against": "Buts encaissés récents (reçoit)",
+    "away_goals_for": "Buts marqués récents (se déplace)",
+    "away_goals_against": "Buts encaissés récents (se déplace)",
+    "home_matches": "Matchs joués (reçoit)",
+    "away_matches": "Matchs joués (se déplace)",
+    "neutral": "Terrain neutre",
+    "outcome_points": "Issue du match (1, ½, 0)",
+}
+# The Elo gap and the expected result are computed from the two ratings (and the venue).
+FEATURE_MECHANICAL = {
+    frozenset(pair)
+    for pair in (
+        ("elo_diff", "home_elo"),
+        ("elo_diff", "away_elo"),
+        ("elo_expected", "elo_diff"),
+        ("elo_expected", "home_elo"),
+        ("elo_expected", "away_elo"),
+        ("elo_expected", "neutral"),
+    )
+}
+
+
+def _correlation_heatmap(
+    frame: pd.DataFrame, labels: dict[str, str], mechanical: set, title: str, note: str, size: tuple[float, float]
+) -> Figure:
+    """Lower triangle of Spearman correlations; pairs linked by construction are hatched."""
+    variables = list(labels)
+    corr = frame[variables].astype(float).corr(method="spearman")
     # Lower triangle without the diagonal: rows from the second variable, columns up to the last but one.
     rows, columns = variables[1:], variables[:-1]
     corr = corr.loc[rows, columns]
     hidden = np.array([[i < j for j in range(len(columns))] for i in range(len(rows))])
-    mechanical = np.array([[frozenset((a, b)) in MECHANICAL for b in columns] for a in rows])
+    linked = np.array([[frozenset((a, b)) in mechanical for b in columns] for a in rows])
     colours = LinearSegmentedColormap.from_list("diverging", [BLUE, NEUTRAL_GREY, RED])
+    fontsize = 10 if len(variables) <= 8 else 8
 
-    figure, axes = _figure(8, 6)
-    image = axes.imshow(np.ma.masked_where(hidden | mechanical, corr), cmap=colours, vmin=-1, vmax=1)
+    figure, axes = _figure(*size)
+    image = axes.imshow(np.ma.masked_where(hidden | linked, corr), cmap=colours, vmin=-1, vmax=1)
     for i, j in zip(*np.nonzero(~hidden), strict=True):
         value = f"{corr.iloc[i, j]:.2f}".replace(".", ",")
-        if mechanical[i, j]:
+        if linked[i, j]:
             axes.add_patch(
                 plt.Rectangle((j - 0.5, i - 0.5), 1, 1, facecolor="white", edgecolor=CONTEXT, hatch="///", linewidth=0)
             )
@@ -223,25 +255,97 @@ def correlation_matrix(results: pd.DataFrame) -> Figure:
                 ha="center",
                 va="center",
                 color=TEXT_SECONDARY,
+                fontsize=fontsize,
                 bbox={"facecolor": "white", "edgecolor": "none", "pad": 2},
             )
         else:
-            axes.text(j, i, value, ha="center", va="center", color=TEXT)
-    axes.set_xticks(range(len(columns)), [VARIABLE_LABELS[column] for column in columns], rotation=35, ha="right")
-    axes.set_yticks(range(len(rows)), [VARIABLE_LABELS[row] for row in rows])
+            axes.text(j, i, value, ha="center", va="center", color=TEXT, fontsize=fontsize)
+    axes.set_xticks(range(len(columns)), [labels[column] for column in columns], rotation=35, ha="right")
+    axes.set_yticks(range(len(rows)), [labels[row] for row in rows])
     axes.grid(visible=False)
     axes.spines[:].set_visible(False)
     axes.tick_params(left=False, bottom=False)
     figure.colorbar(image, ax=axes, shrink=0.7, label="Corrélation de Spearman")
-    axes.set_title("Corrélations entre les variables d'un match")
-    figure.text(
-        0.01,
-        0,
+    axes.set_title(title)
+    figure.text(0.01, 0, note, color=TEXT_SECONDARY, fontsize=9, va="top")
+    return figure
+
+
+@styled
+def correlation_matrix(results: pd.DataFrame) -> Figure:
+    """Spearman correlations between match variables; pairs linked by construction are hatched."""
+    return _correlation_heatmap(
+        results,
+        VARIABLE_LABELS,
+        MECHANICAL,
+        "Corrélations entre les variables d'un match",
         "Cases hachurées : variables liées par construction (le total et l'écart sont calculés à partir des scores).",
-        color=TEXT_SECONDARY,
-        fontsize=9,
-        va="top",
+        (8, 6),
     )
+
+
+@styled
+def feature_correlation(data: pd.DataFrame) -> Figure:
+    """Spearman correlations between the pre-match variables and with the outcome of the match."""
+    frame = data.assign(outcome_points=data["result"].map({HOME_WIN: 1.0, DRAW: 0.5, AWAY_WIN: 0.0}))
+    return _correlation_heatmap(
+        frame,
+        FEATURE_LABELS,
+        FEATURE_MECHANICAL,
+        "Corrélations entre les variables du modèle et avec l'issue",
+        "Cases hachurées : variables calculées à partir des deux Elo. Dernière ligne : lien avec l'issue du match.",
+        (11, 9),
+    )
+
+
+@styled
+def outcomes_by_elo(data: pd.DataFrame, bins: int = 10) -> Figure:
+    """Share of each outcome by decile of the result expected from the Elo."""
+    deciles = pd.qcut(data["elo_expected"], bins)
+    shares = analysis.outcome_shares(data.assign(decile=deciles), "decile")
+    centres = data.groupby(deciles, observed=True)["elo_expected"].mean()
+    figure, axes = _figure()
+    for outcome, colour in OUTCOME_COLOURS.items():
+        axes.plot(centres, shares[outcome], color=colour, marker="o", markersize=8, label=OUTCOME_LABELS[outcome])
+        axes.annotate(
+            percent(shares[outcome].iloc[-1]),
+            (centres.iloc[-1], shares[outcome].iloc[-1]),
+            xytext=(8, 0),
+            textcoords="offset points",
+            va="center",
+            color=TEXT_SECONDARY,
+        )
+    axes.set_xlim(0, 1)
+    axes.set_ylim(0, 1)
+    axes.xaxis.set_major_formatter(lambda value, _: percent(value))
+    axes.yaxis.set_major_formatter(lambda value, _: percent(value))
+    axes.set_xlabel("Résultat attendu de l'équipe qui reçoit selon l'Elo (par décile)")
+    axes.set_ylabel("Part des matchs")
+    axes.set_title("Issue des matchs selon l'Elo")
+    axes.legend(loc="upper center", ncols=3)
+    return figure
+
+
+@styled
+def confusion_matrices(confusions: dict[str, pd.DataFrame]) -> Figure:
+    """Confusion matrices side by side, coloured by the share of each real outcome (the recall)."""
+    figure, all_axes = plt.subplots(1, len(confusions), figsize=(4 * len(confusions), 4), layout="constrained")
+    blues = LinearSegmentedColormap.from_list("sequential", ["#ffffff", BLUE])
+    labels = [OUTCOME_LABELS[outcome].replace(" à ", "\nà ") for outcome in confusions[next(iter(confusions))].index]
+    for axes, (name, matrix) in zip(np.atleast_1d(all_axes), confusions.items(), strict=True):
+        shares = matrix.div(matrix.sum(axis=1), axis=0)
+        axes.imshow(shares, cmap=blues, vmin=0, vmax=1)
+        for i, j in np.ndindex(matrix.shape):
+            ink = "white" if shares.iloc[i, j] > 0.75 else TEXT
+            axes.text(j, i, f"{matrix.iloc[i, j]}\n{percent(shares.iloc[i, j])}", ha="center", va="center", color=ink)
+        axes.set_xticks(range(len(labels)), labels, fontsize=8)
+        axes.set_yticks(range(len(labels)), labels, fontsize=8)
+        axes.set_xlabel("Prédit")
+        axes.set_ylabel("Réel")
+        axes.grid(visible=False)
+        axes.spines[:].set_visible(False)
+        axes.tick_params(left=False, bottom=False)
+        axes.set_title(name, fontsize=11)
     return figure
 
 
