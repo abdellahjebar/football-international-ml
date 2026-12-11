@@ -84,10 +84,11 @@ Une API FastAPI prédit l'issue d'un match à venir avec le modèle sauvegardé.
 
 | Route | Rôle |
 |---|---|
-| `POST /predictions` | Probabilités de victoire à domicile, de nul et de victoire à l'extérieur |
+| `POST /predictions` | Probabilités de victoire à domicile, de nul et de victoire à l'extérieur, avec leur explication |
 | `GET /teams` | Toutes les équipes, de la mieux classée à la moins bien classée (Elo) |
 | `GET /teams/{team}` | Elo et forme récente d'une équipe |
-| `GET /health` | Modèle chargé et date du dernier match connu |
+| `GET /model` | Fiche du modèle qui sert les prédictions, et sa version |
+| `GET /health` | Modèle chargé, date du dernier match connu, âge des données |
 
 ```bash
 curl -X POST localhost:8000/predictions -H "Content-Type: application/json" \
@@ -103,6 +104,14 @@ Le modèle et l'état des équipes sont chargés une seule fois, au démarrage. 
 - une équipe dans le chemin renvoie une erreur 404 ;
 - une équipe ou une compétition dans une prédiction renvoie une erreur 422, comme tout autre champ invalide.
 
+Chaque prédiction est expliquée et traçable :
+
+- `explanation` donne, pour chaque groupe de variables, l'écart de probabilité dû à ce groupe : la prédiction moins la prédiction où ce groupe prend sa valeur d'un match moyen de l'entraînement ;
+- `warnings` signale un Elo provisoire, quand une équipe a joué moins de 30 matchs ;
+- `model_version` est l'empreinte du fichier du modèle, la même que dans `GET /model` et `GET /health`.
+
+`GET /health` signale des données de plus de 120 jours (`data_stale`). C'est le plus long écart entre deux fenêtres internationales de la FIFA, de novembre à mars : au-delà, l'Elo des équipes ne compte plus tous leurs matchs.
+
 Un test vérifie la cohérence avec le pipeline. On arrête les données la veille d'un match du test : l'API doit alors redonner exactement les probabilités que le pipeline a enregistrées pour ce match.
 
 ## Tableau de bord
@@ -113,7 +122,7 @@ Un tableau de bord Streamlit, sur http://localhost:8501 après `docker compose u
 |---|---|
 | Une équipe | Elo actuel et rang, bilan avec intervalle de confiance, courbe Elo interactive depuis le premier match, derniers matchs |
 | Comparer | Jusqu'à cinq équipes sur la même courbe Elo, et leurs bilans côte à côte |
-| Prédire un match | Les trois probabilités pour deux équipes, une compétition et un terrain au choix |
+| Prédire un match | Les trois probabilités pour deux équipes, une compétition et un terrain au choix, et ce qui pèse dans la prédiction |
 | Le modèle | Résultats sur le test face aux références, précision par type de compétition, plus grandes surprises |
 
 Il lit la base SQLite, et deux de ses tableaux sont des requêtes de [sql/requetes.sql](sql/requetes.sql). Il prédit avec le même code que l'API ([prediction.py](src/football_ml/prediction.py)). Les tables sont mises en cache (`st.cache_data`) et le modèle n'est chargé qu'une fois (`st.cache_resource`).

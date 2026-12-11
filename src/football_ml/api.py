@@ -5,17 +5,22 @@
 The model and the state of the teams are loaded once, when the application starts (`lifespan`), not on each
 request. A name that is not in the data is refused with the closest known names: a team in the path gives a 404,
 a team or competition in the body of a prediction a 422, like any other invalid field.
+
+Each prediction carries the version of the model that made it (a fingerprint of the model file) and `GET /model`
+returns the card of that model. `GET /health` says how old the data is: the service still answers with stale data,
+but flags it, since the Elo of the teams no longer includes their latest matches.
 """
 
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from typing import Annotated, Literal
+from datetime import date
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from football_ml.prediction import Predictor, UnknownNameError
+from football_ml.prediction import STALE_AFTER_DAYS, Predictor, UnknownNameError
 
 Outcome = Literal["home_win", "draw", "away_win"]
 
@@ -46,6 +51,12 @@ class Probabilities(BaseModel):
     away_win: float = Field(ge=0, le=1)
 
 
+class Shift(BaseModel):
+    home_win: float = Field(ge=-1, le=1)
+    draw: float = Field(ge=-1, le=1)
+    away_win: float = Field(ge=-1, le=1)
+
+
 class PredictionResponse(BaseModel):
     home_team: str
     away_team: str
@@ -57,6 +68,13 @@ class PredictionResponse(BaseModel):
     home_elo: float
     away_elo: float
     data_until: str = Field(description="Date du dernier match connu : l'état des équipes est celui de ce jour.")
+    explanation: dict[str, Shift] = Field(
+        description="Pour chaque groupe de variables, écart de probabilité dû à ce groupe : la prédiction moins la"
+        " prédiction où ce groupe prend sa valeur moyenne de l'entraînement. Les écarts ne s'additionnent pas"
+        " exactement."
+    )
+    warnings: list[str] = Field(description="Limites de cette prédiction, par exemple un Elo encore provisoire.")
+    model_version: str = Field(description="Empreinte du fichier du modèle qui a fait la prédiction.")
 
 
 class TeamState(BaseModel):
@@ -73,16 +91,26 @@ class TeamState(BaseModel):
 class Health(BaseModel):
     status: Literal["ok"]
     model: str
+    model_version: str
     trained_until: str
     data_until: str
+    data_age_days: int = Field(description="Jours écoulés depuis le dernier match connu.")
+    data_stale: bool = Field(
+        description=f"Données de plus de {STALE_AFTER_DAYS} jours : au moins une fenêtre internationale manque."
+    )
     teams: int
+
+
+class ModelInfo(BaseModel):
+    version: str = Field(description="Empreinte du fichier du modèle.")
+    card: dict[str, Any] = Field(description="Fiche du modèle : choix, réglages, mesures, données, versions.")
 
 
 def _missing_to_none(state: dict) -> dict:
     return {key: (None if value != value else value) for key, value in state.items()}  # NaN != NaN
 
 
-def create_app(load: Callable[[], Predictor] = Predictor.load) -> FastAPI:
+def create_app(load: Callable[[], Predictor] = Predictor.load, today: Callable[[], date] = date.today) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.predictor = load()
@@ -107,13 +135,21 @@ def create_app(load: Callable[[], Predictor] = Predictor.load) -> FastAPI:
 
     @app.get("/health", summary="État du service")
     def health(predictor: PredictorDependency) -> Health:
+        now = today()
         return Health(
             status="ok",
             model=predictor.card["model"],
+            model_version=predictor.version,
             trained_until=predictor.card["trained_until"],
             data_until=str(predictor.data_until.date()),
+            data_age_days=predictor.data_age(now),
+            data_stale=predictor.is_stale(now),
             teams=len(predictor.teams),
         )
+
+    @app.get("/model", summary="Fiche du modèle qui sert les prédictions")
+    def model(predictor: PredictorDependency) -> ModelInfo:
+        return ModelInfo(version=predictor.version, card=predictor.card)
 
     @app.get("/teams", summary="Toutes les équipes, de la mieux classée à la moins bien classée (Elo)")
     def teams(predictor: PredictorDependency) -> list[TeamState]:

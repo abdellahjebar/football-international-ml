@@ -18,6 +18,8 @@ import pandas as pd
 INITIAL_RATING = 1500.0
 HOME_ADVANTAGE = 100.0
 DEFAULT_WINDOW = 10
+# Below this many matches, the World Football Elo Ratings call a rating provisional.
+PROVISIONAL_MATCHES = 30
 
 # Competition levels and their Elo weight.
 WORLD_CUP, CONTINENTAL, QUALIFIER, TOURNAMENT, FRIENDLY = (

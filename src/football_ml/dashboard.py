@@ -9,6 +9,7 @@ It reads the SQLite database built by `python -m football_ml.database` and predi
 import json
 import sqlite3
 from contextlib import closing
+from datetime import date
 
 import altair as alt
 import pandas as pd
@@ -129,6 +130,35 @@ def elo_chart(history: pd.DataFrame, colors: dict[str, str]) -> alt.Chart:
     return styled(alt.layer(lines, rule, points).properties(height=380))
 
 
+def explanation_table(result: dict, home: str, away: str) -> pd.DataFrame:
+    """Effect of each group of variables on the three outcomes, in percentage points, largest first."""
+    table = pd.DataFrame(result["explanation"]).T.mul(100)
+    table = table.rename(
+        columns={outcome: name.format(home=home, away=away) for outcome, name in OUTCOME_NAMES.items()}
+    )
+    order = table.iloc[:, 0].abs().sort_values(ascending=False).index
+    return table.loc[order].rename_axis("Variables").reset_index()
+
+
+def explanation_chart(table: pd.DataFrame) -> alt.Chart:
+    """Diverging bars: effect of each group on the first outcome (blue raises it, orange lowers it)."""
+    outcome = table.columns[1]
+    data = table.assign(effect=table[outcome], sign=table[outcome].ge(0).map({True: "raises", False: "lowers"}))
+    bars = (
+        alt.Chart(data)
+        .mark_bar(cornerRadiusEnd=4, height=18)
+        .encode(
+            x=alt.X("effect:Q", title=f"Effet sur « {outcome} » (points de pourcentage)"),
+            y=alt.Y("Variables:N", sort=None, title=None),
+            color=alt.Color("sign:N", scale=alt.Scale(domain=["raises", "lowers"], range=PALETTE[:2]), legend=None),
+            tooltip=[alt.Tooltip("Variables:N")]
+            + [alt.Tooltip(f"{column}:Q", format="+.1f") for column in table.columns[1:]],
+        )
+    )
+    zero = alt.Chart(pd.DataFrame({"effect": [0]})).mark_rule(color=AXIS).encode(x="effect:Q")
+    return styled(alt.layer(zero, bars).properties(height=36 * len(table)))
+
+
 def stable_colors(selected: list[str]) -> dict[str, str]:
     """A color per team that stays the same while the team is selected, whatever is added or removed around it."""
     assigned = st.session_state.setdefault("colors", {})
@@ -233,6 +263,13 @@ def prediction_tab(model: Predictor) -> None:
         "Le modèle part de l'état des équipes après le dernier match connu "
         f"(**{model.data_until:%d/%m/%Y}**) : Elo et forme sur les {model.card['window']} derniers matchs."
     )
+    if model.is_stale(date.today()):
+        st.warning(
+            f"Les données datent de {model.data_age(date.today())} jours : au moins une fenêtre internationale "
+            "manque. Pour les mettre à jour : changer le commit et les empreintes de `football_ml/data.py` (ADR 0001), "
+            "puis relancer le pipeline.",
+            icon=":material/schedule:",
+        )
     with st.form("prediction"):
         left, right = st.columns(2)
         home = left.selectbox("Équipe à domicile", model.teams, index=model.teams.index("France"), key="home")
@@ -258,6 +295,21 @@ def prediction_tab(model: Predictor) -> None:
         f"Niveau de la compétition : {LEVEL_NAMES[result['level']]}."
         + ("" if neutral else f" {home} joue à domicile : environ 100 points d'Elo en plus.")
     )
+    for warning in result["warnings"]:
+        st.warning(warning + " Sa note bouge encore beaucoup d'un match à l'autre.", icon=":material/info:")
+    st.subheader("Ce qui pèse dans la prédiction")
+    table = explanation_table(result, home, away)
+    st.altair_chart(explanation_chart(table), use_container_width=True)
+    st.dataframe(
+        table,
+        hide_index=True,
+        column_config={column: st.column_config.NumberColumn(format="%+.1f pts") for column in table.columns[1:]},
+    )
+    st.caption(
+        "Effet d'un groupe de variables : la prédiction moins la prédiction où ce groupe prend sa valeur d'un match "
+        "moyen de l'entraînement, les autres restant fixés. Les effets ne s'additionnent pas exactement. "
+        f"Modèle {result['model_version']}."
+    )
 
 
 def model_tab() -> None:
@@ -267,7 +319,8 @@ def model_tab() -> None:
     count = thousands(query("SELECT COUNT(*) AS n FROM predictions")["n"][0])
     st.markdown(
         f"Modèle retenu : **{card['model'].lower()}**, entraîné jusqu'au {card['trained_until']}, mesuré une seule "
-        f"fois sur les {count} matchs joués du {start} au {end}, jamais utilisés pour les choix."
+        f"fois sur les {count} matchs joués du {start} au {end}, jamais utilisés pour les choix. "
+        f"Version du fichier : `{predictor().version}`."
     )
     st.dataframe(
         pd.DataFrame(
