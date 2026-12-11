@@ -41,3 +41,20 @@ def test_the_shared_style_does_not_change_global_settings():
     plt.close(plots.goals_per_year(analysis.goals_per_year(cleaning.clean_results(results))))
 
     assert mpl.rcParams == before
+
+
+def test_model_figures_are_drawn():
+    from football_ml import evaluation, models
+
+    data = models.dataset(cleaning.load_clean_results())
+    train = data[data["year"] >= 2015]
+    proba = models.baselines()["Elo seul"].fit(train[models.FEATURES], train[models.TARGET])
+    confusion = evaluation.confusion(train[models.TARGET], evaluation.ordered_proba(proba, train))
+
+    for figure in (
+        plots.feature_correlation(train),
+        plots.outcomes_by_elo(train),
+        plots.confusion_matrices({"Elo seul": confusion, "Copie": confusion}),
+    ):
+        assert figure.axes
+        plt.close(figure)
