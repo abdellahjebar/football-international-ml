@@ -67,6 +67,39 @@ docker compose run --rm lab python -m football_ml.database
 
 [sql/requetes.sql](sql/requetes.sql) contient huit requêtes commentées : équipes qui gagnent le plus, avantage du terrain par décennie, buts par type de compétition, plus larges victoires, classement Elo actuel, meilleure équipe de chaque décennie, précision du modèle par type de compétition, plus grandes surprises du test. Les tests les exécutent toutes et comparent leurs résultats à ceux de pandas.
 
+## API
+
+Une API FastAPI prédit l'issue d'un match à venir avec le modèle sauvegardé :
+
+```bash
+docker compose run --rm -p 127.0.0.1:8000:8000 lab uvicorn football_ml.api:app --host 0.0.0.0
+```
+
+La documentation interactive est sur http://localhost:8000/docs.
+
+| Route | Rôle |
+|---|---|
+| `POST /predictions` | Probabilités de victoire à domicile, de nul et de victoire à l'extérieur |
+| `GET /teams` | Toutes les équipes, de la mieux classée à la moins bien classée (Elo) |
+| `GET /teams/{team}` | Elo et forme récente d'une équipe |
+| `GET /health` | Modèle chargé et date du dernier match connu |
+
+```bash
+curl -X POST localhost:8000/predictions -H "Content-Type: application/json" \
+  -d '{"home_team": "Spain", "away_team": "France", "neutral": true, "tournament": "FIFA World Cup"}'
+```
+
+```json
+{"probabilities": {"home_win": 0.563, "draw": 0.232, "away_win": 0.205}, "most_likely": "home_win", "home_elo": 2327.6, "away_elo": 2141.1, "level": "world_cup", "data_until": "2026-11-17", "...": "..."}
+```
+
+Le modèle et l'état des équipes sont chargés une seule fois, au démarrage. L'état est celui du lendemain du dernier match connu. Un nom absent des données est refusé, avec les noms les plus proches (« Brasil » → « Brazil ») :
+
+- une équipe dans le chemin renvoie une erreur 404 ;
+- une équipe ou une compétition dans une prédiction renvoie une erreur 422, comme tout autre champ invalide.
+
+Un test vérifie la cohérence avec le pipeline. On arrête les données la veille d'un match du test : l'API doit alors redonner exactement les probabilités que le pipeline a enregistrées pour ce match.
+
 ## Graphiques
 
 Les graphiques de l'analyse sont dans [reports/figures](reports/figures). Ils sont produits par le code ([plots.py](src/football_ml/plots.py)) et se régénèrent en une commande :
