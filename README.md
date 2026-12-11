@@ -31,6 +31,7 @@ Au chargement, chaque fichier est contrôlé par un schéma [pandera](https://pa
 | [01_exploration](notebooks/01_exploration.ipynb) | Importation, structure, équipes, compétitions et périodes |
 | [02_preprocessing](notebooks/02_preprocessing.ipynb) | Valeurs manquantes, doublons, types, scores extrêmes, colonnes `result` et `total_goals` |
 | [03_analysis](notebooks/03_analysis.ipynb) | Équipes qui gagnent le plus, buts par match, avantage du terrain, compétitions, évolution, corrélations, tendances et limites |
+| [04_machine_learning](notebooks/04_machine_learning.ipynb) | Variables, références à battre, régression logistique, forêt aléatoire et gradient boosting, métriques, matrices de confusion |
 
 La CI réexécute chaque notebook de haut en bas sur les données figées.
 
