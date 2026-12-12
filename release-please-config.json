@@ -6,7 +6,6 @@
   "packages": {
     ".": {
       "package-name": "football-international-ml",
-      "release-as": "1.0.0",
       "extra-files": [{ "type": "json", "path": "web/openapi.json", "jsonpath": "$.info.version" }],
       "changelog-sections": [
         { "type": "feat", "section": "Fonctionnalités" },
