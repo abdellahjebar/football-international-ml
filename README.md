@@ -9,7 +9,9 @@ Analyse des 50 093 matchs internationaux joués depuis 1872, et modèle qui pré
 
 **Résultat** : sur les 1 981 matchs de 2025 et 2026, jamais vus pendant les choix, la régression logistique retenue bat l'Elo seul. Sa log loss est de 0,836 contre 0,844, et l'intervalle de confiance du gain exclut zéro. Elle trouve l'issue de 62,6 % des matchs.
 
-![Le Prédicteur sur Espagne – France en Coupe du monde, terrain neutre : 60 % de victoire de l'Espagne, 22 % de nul, 18 % de victoire de la France, et ce qui pèse dans la prédiction](docs/images/predicteur.png)
+**Visite guidée (35 s)** : un seul match, Espagne – France, du Prédicteur jusqu'à l'API, en passant par la mesure du modèle.
+
+https://github.com/user-attachments/assets/9560dcf4-9a9f-4b16-a06f-374525e6ab55
 
 [Démarrage rapide](#démarrage-rapide) · [Résultats](#résultats) · [Livrables](#livrables) · [Architecture](#architecture) · [Interprétation de l'énoncé](#interprétation-de-lénoncé) · [Qualité](#qualité) · [Limites et pistes](#limites-et-pistes) · [Référence](#référence)
 
@@ -105,9 +107,9 @@ La [fiche du modèle](models/MODEL_CARD.md) reprend le format de Mitchell et al.
 | Bonus : automatisation | [pipeline.py](src/football_ml/pipeline.py), [models](models) | Une commande des données brutes au modèle sauvegardé (skops), avec sa fiche |
 | Au-delà de l'énoncé | [web](web) | Le Prédicteur, un écran React qui passe par l'API |
 
-| Tableau de bord | Documentation de l'API |
-|---|---|
-| ![Onglet « Une équipe » du tableau de bord : Elo, bilan et courbe Elo de la France depuis 1904](docs/images/tableau-de-bord.png) | ![Documentation interactive de l'API : santé, modèle, équipes, compétitions et prédictions](docs/images/api.png) |
+| Prédicteur | Tableau de bord | Documentation de l'API |
+|---|---|---|
+| ![Le Prédicteur sur Espagne – France en Coupe du monde, terrain neutre : 60 % de victoire de l'Espagne, 22 % de nul, 18 % de victoire de la France, et ce qui pèse dans la prédiction](docs/images/predicteur.png) | ![Onglet « Une équipe » du tableau de bord : Elo, bilan et courbe Elo de la France depuis 1904](docs/images/tableau-de-bord.png) | ![Documentation interactive de l'API : santé, modèle, équipes, compétitions et prédictions](docs/images/api.png) |
 
 Les noms d'équipes et de compétitions restent ceux des données, en anglais (« Spain », « FIFA World Cup ») : c'est sous ces noms que l'API les reconnaît. Le Prédicteur ajoute un libellé français aux compétitions et propose des exemples en français.
 
@@ -302,3 +304,4 @@ Code sous licence [MIT](LICENSE).
 - [Lucide](https://lucide.dev/) : icônes, licence ISC
 - [Motion](https://motion.dev/) : animations, licence MIT
 - [Tailwind CSS](https://tailwindcss.com/) : licence MIT
+- [HyperFrames](https://github.com/heygen-com/hyperframes) : outil de la visite guidée en vidéo ([sources](docs/demo)), licence Apache 2.0
