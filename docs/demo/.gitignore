@@ -1,0 +1,8 @@
+# Generated: captures of the running app (node capture/*.mjs), renders, review boards, local tool state.
+assets/
+renders/
+boards/
+.hyperframes/
+.thumbnails/
+CLAUDE.md
+AGENTS.md

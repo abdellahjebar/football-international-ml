@@ -1,0 +1,48 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #e9e9eb;
+      overflow: hidden;
+      font-family: Inter, sans-serif;
+    }
+  </style>
+  <!-- The API: its documentation, then its real answer for the same match. -->
+  <div id="root" data-composition-id="api" data-width="1920" data-height="1080">
+    <div class="film-stage" id="api-stage"></div>
+  </div>
+  <script>
+    (() => {
+      const k = Film.scene("api", { shots: ["a0-docs"] });
+      const r = k.rects("a0-docs");
+      const a = window.FILM_API;
+      const n = (v) => v.toFixed(3);
+      const key = (name) => `<span class="k">"${name}"</span>`;
+      const p = a.probabilities;
+      const elo = a.explanation.Elo;
+      const lines = [
+        "{",
+        `  ${key("home_team")}: "${a.home_team}",  ${key("away_team")}: "${a.away_team}",`,
+        `  ${key("probabilities")}: {`,
+        `    ${key("home_win")}: ${n(p.home_win)},`,
+        `    ${key("draw")}: ${n(p.draw)},`,
+        `    ${key("away_win")}: ${n(p.away_win)}`,
+        "  },",
+        `  ${key("most_likely")}: "${a.most_likely}",`,
+        `  ${key("explanation")}: { ${key("Elo")}: { ${key("home_win")}: ${n(elo.home_win)}, … }, … },`,
+        `  ${key("model_version")}: "${a.model_version}"`,
+        "}",
+      ];
+
+      k.view(k.cam(720, 480, 1.12, 960, 520, 0), 0, 0).view(k.cam(720, 500, 1.18, 960, 520, 0), 0, 1.6, "power1.inOut");
+      k.cursorIn(r.route.x + 230, k.mid(r.route)[1], 0.4).click(1.4);
+      k.cursorOut(1.6);
+      k.card({ request: "<b>POST</b> /predictions", status: "200", lines, highlight: [3, 4, 5] }, r.route, 1.55);
+      // A slow push on the card while it is read.
+      k.tl.to(document.querySelector("#api-stage .film-card"), { scale: 1.03, duration: 4.8, ease: "power1.inOut" }, 2.2);
+      k.caption("La même prédiction, par l'API", 2.1, 6.7);
+      window.__timelines["api"] = k.tl;
+    })();
+  </script>
+</template>
