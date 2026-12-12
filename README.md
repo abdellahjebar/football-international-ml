@@ -11,7 +11,11 @@ Analyse des 50 093 matchs internationaux joués depuis 1872, et modèle qui pré
 
 **Visite guidée (35 s)** : un seul match, Espagne – France, du Prédicteur jusqu'à l'API, en passant par la mesure du modèle.
 
-https://github.com/user-attachments/assets/9560dcf4-9a9f-4b16-a06f-374525e6ab55
+
+
+https://github.com/user-attachments/assets/db036082-877e-47a2-ba6d-7a19bd9a1d37
+
+
 
 [Démarrage rapide](#démarrage-rapide) · [Résultats](#résultats) · [Livrables](#livrables) · [Architecture](#architecture) · [Interprétation de l'énoncé](#interprétation-de-lénoncé) · [Qualité](#qualité) · [Limites et pistes](#limites-et-pistes) · [Référence](#référence)
 
