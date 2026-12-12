@@ -1,0 +1,26 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #e9e9eb;
+      overflow: hidden;
+      font-family: Inter, sans-serif;
+    }
+  </style>
+  <!-- Hook: the probability bar of Spain – France is drawn, close up. -->
+  <div id="root" data-composition-id="accroche" data-width="1920" data-height="1080">
+    <div class="film-stage" id="accroche-stage"></div>
+  </div>
+  <script>
+    (() => {
+      const k = Film.scene("accroche", { shots: ["p1-prediction"] });
+      const r = k.rects("p1-prediction");
+      const [cx, cy] = k.mid(r.barre);
+      k.view(k.cam(cx, cy, 1.85, 960, 470, 300), 0, 0).view(k.cam(cx, cy, 1.97, 960, 470, 300), 0, 3, "power1.inOut");
+      k.reveal(r.barre, 0.35, 1.1, "#fff", 0);
+      k.caption("Espagne – France : qui gagne ?", 0.6, 2.7);
+      window.__timelines["accroche"] = k.tl;
+    })();
+  </script>
+</template>

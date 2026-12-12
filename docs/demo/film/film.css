@@ -1,0 +1,149 @@
+/* Look of the film's kit (film.js): the window, cursor and captions of the Dev test's tour, in a quieter version. */
+.film-stage {
+  position: absolute;
+  inset: 0;
+}
+.film-cam {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1920px;
+  height: 1080px;
+  transform-origin: 0 0;
+}
+.film-win {
+  position: absolute;
+  left: 210px;
+  top: 49px;
+  width: 1500px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.14);
+}
+.film-bar {
+  position: relative;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+  border-bottom: 1px solid #ececee;
+}
+.film-bar i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #d4d4d8;
+}
+.film-url {
+  position: absolute;
+  left: 102px;
+  font-family: Inter, sans-serif;
+  font-size: 18px;
+  color: #71717a;
+  opacity: 0;
+}
+.film-vp {
+  position: relative;
+  width: 1500px;
+  height: 937.5px;
+  background: #fafafa;
+  overflow: hidden;
+}
+.film-page {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1500px;
+}
+.film-shot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1500px;
+  opacity: 0;
+}
+.film-mask {
+  position: absolute;
+  opacity: 0;
+}
+.film-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 40px;
+  height: 58px;
+  transform-origin: 0 0;
+  opacity: 0;
+}
+.film-cursor svg {
+  width: 40px;
+  height: 58px;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.18));
+}
+.film-cap {
+  position: absolute;
+  left: 96px;
+  bottom: 88px;
+  max-width: 1500px;
+  padding: 22px 34px 24px;
+  border-radius: 14px;
+  background: #18181b;
+  color: #fff;
+  font-family: Inter, sans-serif;
+  opacity: 0;
+}
+.film-cap b {
+  display: block;
+  font-size: 46px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.film-cap b span {
+  display: inline-block;
+}
+.film-band {
+  position: absolute;
+  background: rgba(18, 75, 255, 0.06);
+  border: 3px solid #124bff;
+  border-radius: 8px;
+  opacity: 0;
+}
+.film-card {
+  position: absolute;
+  left: 260px;
+  width: 1400px;
+  padding: 44px 64px;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.16);
+  font-family: "JetBrains Mono", monospace;
+  opacity: 0;
+}
+.film-req {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 26px;
+  padding-bottom: 26px;
+  border-bottom: 1px solid #ececee;
+  font-size: 30px;
+  color: #18181b;
+}
+.film-req b {
+  font-weight: 700;
+}
+.film-req em {
+  font-style: normal;
+  color: #15803d;
+}
+.film-line {
+  font-size: 28px;
+  line-height: 40px;
+  color: #18181b;
+  white-space: pre;
+  border-radius: 8px;
+}
+.film-line .k {
+  color: #52525b;
+}

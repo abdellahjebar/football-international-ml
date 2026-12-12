@@ -1,0 +1,94 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #e9e9eb;
+      overflow: hidden;
+      font-family: Inter, sans-serif;
+      color: #18181b;
+    }
+    #fin-name {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 300px;
+      text-align: center;
+      font-size: 116px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+    #fin-name span {
+      display: inline-block;
+      white-space: pre;
+    }
+    #fin-version {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 458px;
+      text-align: center;
+      font-size: 48px;
+      font-weight: 700;
+      color: #124bff;
+    }
+    #fin-stack {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 544px;
+      text-align: center;
+      font-size: 32px;
+      color: #52525b;
+    }
+    #fin-cmd {
+      position: absolute;
+      left: 560px;
+      top: 660px;
+      width: 800px;
+      height: 96px;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.12);
+      font-family: "JetBrains Mono", monospace;
+      font-size: 36px;
+      line-height: 96px;
+      padding-left: 44px;
+      white-space: pre;
+    }
+    #fin-cmd .p {
+      color: #71717a;
+    }
+  </style>
+  <!-- End: the project's name, its version, its stack and the one command that runs it. -->
+  <div id="root" data-composition-id="fin" data-width="1920" data-height="1080">
+    <h1 id="fin-name"></h1>
+    <div id="fin-version">v1.0.0</div>
+    <div id="fin-stack">Python · scikit-learn · FastAPI · Streamlit · React</div>
+    <div id="fin-cmd"><span class="p">$ </span><span id="fin-typed"></span></div>
+  </div>
+  <script>
+    (() => {
+      const name = document.getElementById("fin-name");
+      for (const ch of "Football international") {
+        const s = document.createElement("span");
+        s.textContent = ch;
+        name.appendChild(s);
+      }
+      const typed = document.getElementById("fin-typed");
+      for (const ch of "docker compose up --build") {
+        const s = document.createElement("span");
+        s.textContent = ch;
+        s.className = "fin-ch";
+        typed.appendChild(s);
+      }
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#fin-name span", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.025, ease: "power3.out" }, 0.15);
+      tl.fromTo("#fin-version", { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.9);
+      tl.fromTo("#fin-stack", { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 1.15);
+      tl.fromTo("#fin-cmd", { opacity: 0, scale: 0.97 }, { opacity: 1, scale: 1, duration: 0.6, ease: "expo.out" }, 1.6);
+      tl.fromTo(".fin-ch", { opacity: 0 }, { opacity: 1, duration: 0.01, stagger: 0.035, ease: "none" }, 1.9);
+      window.__timelines["fin"] = tl;
+    })();
+  </script>
+</template>

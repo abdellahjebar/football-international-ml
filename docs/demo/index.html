@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <script src="assets/film/rects.js"></script>
+    <script src="assets/film/api.js"></script>
+    <script src="film/film.js"></script>
+    <link rel="stylesheet" href="film/film.css" />
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #e9e9eb;
+      }
+      #root {
+        position: relative;
+        width: 1920px;
+        height: 1080px;
+        background: #e9e9eb;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Guided tour of the project, one story: Spain – France, from the Prédicteur to the API. See SPEC.md. -->
+    <div id="root" data-composition-id="main" data-start="0" data-duration="35" data-fps="60" data-width="1920" data-height="1080">
+      <div id="accroche" data-composition-id="accroche" data-composition-src="compositions/accroche.html" data-start="0" data-duration="3" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="predicteur" data-composition-id="predicteur" data-composition-src="compositions/predicteur.html" data-start="3" data-duration="11" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="mesure" data-composition-id="mesure" data-composition-src="compositions/mesure.html" data-start="14" data-duration="8" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="api" data-composition-id="api" data-composition-src="compositions/api.html" data-start="22" data-duration="7" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="fin" data-composition-id="fin" data-composition-src="compositions/fin.html" data-start="29" data-duration="6" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>
