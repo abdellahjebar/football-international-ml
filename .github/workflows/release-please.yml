@@ -23,7 +23,7 @@ jobs:
       pull-requests: write   # release pull request
       actions: write         # runs the CI on the release pull request (below)
     steps:
-      - uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
         id: release
       # A pull request opened with GITHUB_TOKEN starts no workflow, so the checks required by the
       # ruleset would never run on it. A dispatch is allowed: it runs the CI on the release branch.
