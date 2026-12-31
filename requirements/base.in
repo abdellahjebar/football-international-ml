@@ -1,21 +1,21 @@
 # Runtime dependencies: analysis, modelling and notebooks.
 # Compile with: uv pip compile requirements/base.in --generate-hashes --universal --python-version 3.12 -o requirements.txt
 pandas>=3.1,<3.2
-numpy>=2.5,<2.6
+numpy>=2.6.0,<2.7
 # Exact version: a saved model only loads with the scikit-learn version that trained it (ADR 0006).
 scikit-learn==1.10.0
 matplotlib>=3.11,<3.12
 seaborn>=0.13.2,<0.14
 # Statistical tests (chi-squared) in the analysis.
 scipy>=1.18,<1.19
-pandera[pandas]>=0.36,<0.37
+pandera[pandas]>=0.37.1,<0.38
 # Safe saving of the trained model, without pickle (ADR 0006).
 skops>=0.16,<0.17
 # Prediction API (bonus, ADR 0006).
-fastapi>=0.167,<0.168
-uvicorn>=0.56,<0.57
+fastapi>=0.170.1,<0.171
+uvicorn>=0.58.0,<0.59
 # Dashboard (bonus, ADR 0006).
-streamlit>=1.68,<1.69
-jupyterlab>=4.6,<5
+streamlit>=1.69.0,<1.70
+jupyterlab>=4.7.0,<5
 # Build backend, so that the project installs as a package (pip install -e .) from the locked requirements.
 hatchling>=1.27,<2
